@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, FolderPlus, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
 import {
@@ -27,7 +28,7 @@ export default function WorkspacePage() {
     void refreshProjects();
   }, []);
 
-  const handleCreate = async (event: React.FormEvent) => {
+  const handleCreate = async (event: FormEvent) => {
     event.preventDefault();
     if (!newName.trim() || saving) return;
     setSaving(true);
