@@ -6,6 +6,7 @@ export type Tshape =
   | 'diamond'
   | 'line'
   | 'arrow'
+  | 'text'
   | 'pencil'
   | 'eraser'
   | null;
@@ -77,6 +78,17 @@ export type Shapes =
   | {
       id: string;
       type: 'pencil';
+      startX: number;
+      startY: number;
+      endX: number;
+      endY: number;
+      attributes: ShapesAttributes;
+    }
+  | {
+      id: string;
+      type: 'text';
+      text: string;
+      fontSize: number;
       startX: number;
       startY: number;
       endX: number;
