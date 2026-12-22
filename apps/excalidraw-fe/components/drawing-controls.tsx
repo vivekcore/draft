@@ -87,8 +87,8 @@ export default function DrawingControls({
 }: DrawingControlsProps) {
   return (
     <>
-      <header className="fixed inset-x-3 top-3 z-30 flex h-11 items-center gap-2 sm:inset-x-5 sm:top-4 sm:h-12">
-        <div className="flex h-full shrink-0 items-center gap-1 rounded-xl border border-neutral-800 bg-neutral-900/95 p-1 shadow-lg shadow-black/20 backdrop-blur-md">
+      <header className="fixed inset-x-3 top-3 z-40 flex h-11 items-center gap-2 pointer-events-none sm:inset-x-5 sm:top-4 sm:h-12">
+        <div className="pointer-events-auto flex h-full shrink-0 items-center gap-1 rounded-xl border border-neutral-800 bg-neutral-900/95 p-1 shadow-lg shadow-black/20 backdrop-blur-md">
           <button
             type="button"
             onClick={onBack}
@@ -106,7 +106,7 @@ export default function DrawingControls({
           </span>
         </div>
 
-        <div className="ml-auto flex min-w-0 items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900/95 p-1 shadow-lg shadow-black/20 backdrop-blur-md sm:gap-2 sm:p-1.5">
+        <div className="pointer-events-auto ml-auto flex min-w-0 items-center gap-1.5 rounded-xl border border-neutral-800 bg-neutral-900/95 p-1 shadow-lg shadow-black/20 backdrop-blur-md sm:gap-2 sm:p-1.5">
           <span className="hidden items-center gap-1.5 px-2 text-[11px] font-medium text-emerald-300 lg:inline-flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             {mode === 'live' ? 'Live' : 'Private'}
@@ -139,11 +139,9 @@ export default function DrawingControls({
             </button>
           )}
         </div>
-      </header>
-
       <nav
         aria-label="Drawing tools"
-        className="fixed left-1/2 top-[4.5rem] z-30 flex max-w-[calc(100vw-1.5rem)] -translate-x-1/2 items-center gap-0.5 overflow-x-auto rounded-xl border p-1.5 transition-all duration-200 sm:top-20 sm:gap-1 scrollbar-none shadow-lg shadow-black/20 backdrop-blur-md border-neutral-800 bg-neutral-900/95"
+        className="pointer-events-auto absolute left-1/2 top-1/2 z-40 flex max-w-[calc(100vw-9rem)] -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 overflow-x-auto rounded-xl border p-1 transition-all duration-200 sm:gap-1 scrollbar-none shadow-lg shadow-black/20 backdrop-blur-md border-neutral-800 bg-neutral-900/95"
       >
         {tools.map(({ id, label, shortcut, icon: Icon }) => {
           const isActive = shape === id;
@@ -152,7 +150,7 @@ export default function DrawingControls({
               key={id ?? 'cursor'}
               type="button"
               onClick={() => onShapeChange(id)}
-              className={`group z-10 cursor-pointer relative grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dfc76a] 
+              className={`group z-10 cursor-pointer relative grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dfc76a] 
                 ${
                 isActive
                   ? 'bg-[#dfc76a] text-[#171613] '
@@ -177,7 +175,7 @@ export default function DrawingControls({
         <button
           type="button"
           onClick={onUndo}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dfc76a]"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dfc76a]"
           aria-label="Undo"
           title="Undo"
         >
@@ -186,13 +184,14 @@ export default function DrawingControls({
         <button
           type="button"
           onClick={onRedo}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dfc76a]"
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-neutral-400 transition-colors hover:bg-neutral-800 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dfc76a]"
           aria-label="Redo"
           title="Redo"
         >
           <Redo2 className="h-[18px] w-[18px]" />
         </button>
       </nav>
+      </header>
       <SideBar
         color={color}
         onColorChange={onColorChange}
