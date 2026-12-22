@@ -13,6 +13,17 @@ async function writeProjects(projects: Project[]) {
   await db.settings.put({ key: PROJECTS_KEY, value: projects });
 }
 
+async function touchProject(projectId: string) {
+  const projects = await readProjects();
+  if (!projects.some((project) => project.id === projectId)) return;
+  const updatedAt = Date.now();
+  await writeProjects(
+    projects.map((project) =>
+      project.id === projectId ? { ...project, updatedAt } : project,
+    ),
+  );
+}
+
 export async function getAllProjects(): Promise<Project[]> {
   let projects = await readProjects();
   if (projects.length) return projects.sort((a, b) => b.updatedAt - a.updatedAt);
@@ -91,6 +102,7 @@ export async function createDrawing(data: Shapes, projectId = DEFAULT_PROJECT_ID
     updatedAt: now,
   };
   await db.drawings.add(drawing);
+  await touchProject(projectId);
   return drawing;
 }
 
@@ -115,6 +127,7 @@ export async function updateShape(shape: Shapes, projectId?: string) {
         (!projectId || drawing.projectId === projectId),
     )
     .modify({ elements: shape, updatedAt: Date.now() });
+  if (projectId) await touchProject(projectId);
 }
 
 export async function deleteDrawing(id: string) {
@@ -130,11 +143,13 @@ export async function deleteShape(shapeId: string, projectId?: string) {
         (!projectId || drawing.projectId === projectId),
     )
     .delete();
+  if (projectId) await touchProject(projectId);
 }
 
 export async function deleteAllDrawings(projectId?: string) {
   if (projectId) {
     await db.drawings.where('projectId').equals(projectId).delete();
+    await touchProject(projectId);
   } else {
     await db.drawings.clear();
   }
@@ -159,5 +174,6 @@ export async function replaceProjectDrawings(
         updatedAt: now,
       })),
     );
+    await touchProject(projectId);
   });
 }
