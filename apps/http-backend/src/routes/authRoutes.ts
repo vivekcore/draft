@@ -1,13 +1,10 @@
-import {  Router } from "express";
+import { Router } from "express";
 import { userController } from "../controllers/user.controller.js";
-import { Middleware } from "../middleware/authMiddleware.js";
+
 const router: Router = Router();
 
-router.post("/signup", userController.SignupUser);
-
-router.post("/signin", userController.LoginUser);
-
-router.get("/delete", Middleware, userController.DeleteUser);
+// Password-based account routes are intentionally no longer exposed.
+// The app uses temporary guest identities for room ownership and chat.
+router.post("/guest", userController.GuestSession);
 
 export default router;
-
