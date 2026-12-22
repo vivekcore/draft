@@ -5,15 +5,22 @@ import { useRouter } from 'next/navigation';
 import { LocalGame } from '@/draw/local-draw';
 import { TEdgeType, TStrokeStyle, type Tshape } from '@/draw/types';
 import DrawingControls from './drawing-controls';
-import { deleteAllDrawings } from '@/db/drawing-storage';
+import {
+  deleteAllDrawings,
+  getAllDrawings,
+  getAllProjects,
+} from '@/db/drawing-storage';
 import Warning from './warning';
+import { api } from '@/lib/axios';
+import { startGuestSession } from '@/utils/guest-session';
 
-export default function LocalCanvas() {
+export default function LocalCanvas({ projectId }: { projectId: string }) {
   const [color, setColor] = useState('#dfc76a');
   const [shape, setShape] = useState<Tshape>(null);
   const [strokeWidth, setStrokeWidth] = useState(2);
   const [strokeStyle, setStrokeStyle] = useState<TStrokeStyle>('Solid');
   const [edgeType, setEdgeType] = useState<TEdgeType>('round');
+  const [projectName, setProjectName] = useState('Untitled project');
   const shapeRef = useRef<Tshape>(null);
   const colorRef = useRef(color);
   const strokeStyleRef = useRef(strokeStyle);
@@ -42,11 +49,18 @@ export default function LocalCanvas() {
   useEffect(() => {
     edgeTypeRef.current = edgeType;
   }, [edgeType]);
+
   useEffect(() => {
     shapeRef.current = shape;
     gameRef.current?.updateToolCursor();
   }, [shape]);
 
+  useEffect(() => {
+    void getAllProjects().then((projects) => {
+      const project = projects.find((item) => item.id === projectId);
+      if (project) setProjectName(project.name);
+    });
+  }, [projectId]);
 
   useEffect(() => {
     if (textPlacement) textInputRef.current?.focus();
@@ -66,10 +80,11 @@ export default function LocalCanvas() {
         setTextValue('');
         setTextPlacement({ x, y });
       },
+      projectId,
     );
     gameRef.current = game;
     return () => game.destroy();
-  }, [showConfirm]);
+  }, [projectId, showConfirm]);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -136,8 +151,28 @@ export default function LocalCanvas() {
     cancelText();
   };
 
+  const handleCollaborate = async () => {
+    const defaultName = localStorage.getItem('displayName') || 'Guest';
+    const displayName = window.prompt('Name shown to collaborators', defaultName);
+    if (!displayName?.trim()) return;
+
+    try {
+      await startGuestSession(displayName);
+      const drawings = await getAllDrawings(projectId);
+      const response = await api.post('/room/create-room', {
+        name: projectName.slice(0, 20) || 'Untitled',
+        shapes: drawings.map((drawing) => drawing.elements),
+      });
+      const roomId = response.data.data.id;
+      router.push(`/canvas/${roomId}?projectId=${encodeURIComponent(projectId)}`);
+    } catch (error) {
+      console.error('Failed to start collaboration', error);
+      window.alert('Could not start collaboration. Check that the backend is running and try again.');
+    }
+  };
+
   const handleClearCanvas = async () => {
-    await deleteAllDrawings();
+    await deleteAllDrawings(projectId);
     setShowConfirm(false);
   };
 
@@ -159,21 +194,18 @@ export default function LocalCanvas() {
         onStrokeWidthChange={setStrokeWidth}
         onStrokeStyleChange={setStrokeStyle}
         onEdgeChange={setEdgeType}
-        onUndo={() => {
-          gameRef.current?.undo();
-        }}
-        onRedo={() => {
-          gameRef.current?.redo();
-        }}
-        onBack={() => router.push('/')}
+        onUndo={() => gameRef.current?.undo()}
+        onRedo={() => gameRef.current?.redo()}
+        onBack={() => router.push('/workspace')}
         onClear={() => setShowConfirm(true)}
-        title="Untitled sketch"
+        onCollaborate={handleCollaborate}
+        title={projectName}
         mode="private"
       />
 
       {textPlacement && (
         <div
-          className="fixed z-30 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-neutral-700 bg-neutral-900 p-2 shadow-2xl shadow-black/40"
+          className="fixed z-50 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-neutral-700 bg-neutral-900 p-2 shadow-2xl shadow-black/40"
           style={{ left: textPlacement.x, top: textPlacement.y }}
         >
           <textarea
@@ -220,7 +252,7 @@ export default function LocalCanvas() {
       <Warning
         isOpen={showConfirm}
         title="Clear this canvas?"
-        message="This will remove every shape from the shared room. This action cannot be undone."
+        message="This will remove every shape from this project. This action cannot be undone."
         onConfirm={handleClearCanvas}
         onCancel={() => setShowConfirm(false)}
         confirmLabel="Clear canvas"
