@@ -43,6 +43,13 @@ export async function deleteDrawing(id: string) {
   await db.drawings.delete(id);
 }
 
+// Shape IDs live inside Drawing.elements; they are not the Dexie row IDs.
+export async function deleteShape(shapeId: string) {
+  await db.drawings
+    .filter((drawing) => drawing.elements.id === shapeId)
+    .delete();
+}
+
 export async function deleteAllDrawings() {
   await db.drawings.clear();
 }
