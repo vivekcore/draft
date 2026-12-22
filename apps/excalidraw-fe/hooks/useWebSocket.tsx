@@ -9,17 +9,16 @@ export type SocketMessage = {
 };
 
 export type Listener = (data: SocketMessage) => void;
-export const useWebSocket = () => {
-  const [status, setStatus] = useState<'connecting' | 'open' | 'closed'>(
-    'connecting',
-  );
+
+export const useWebSocket = (enabled = true) => {
+  const [status, setStatus] = useState<'connecting' | 'open' | 'closed'>('connecting');
   const [socket, setSocket] = useState<WebSocket | null>(null);
   const wsRef = useRef<WebSocket | null>(null);
   const listnerRef = useRef<Map<string, Set<Listener>>>(new Map());
-
   const token = getToken();
 
   const connect = useCallback(() => {
+    if (!enabled || !token) return null;
     const ws = new WebSocket(WS_URL);
     wsRef.current = ws;
 
@@ -30,29 +29,40 @@ export const useWebSocket = () => {
     };
 
     ws.onmessage = (event) => {
-      const response = JSON.parse(event.data);
-      if (response.type === 'error') {
-        console.log(response.message);
-        return;
+      try {
+        const response = JSON.parse(event.data) as SocketMessage;
+        if (response.type === 'error') {
+          console.warn(response.message);
+          return;
+        }
+        listnerRef.current.get(response.type)?.forEach((fn) => fn(response));
+      } catch (error) {
+        console.error('Invalid websocket message', error);
       }
-      const topicListeners = listnerRef.current.get(response.type);
-      topicListeners?.forEach((fn) => fn(response));
     };
 
     ws.onclose = () => {
       setStatus('closed');
       setSocket(null);
+      if (wsRef.current === ws) wsRef.current = null;
     };
 
     return ws;
-  }, [token]);
+  }, [enabled, token]);
 
   useEffect(() => {
+    if (!enabled || !token) {
+      setStatus('closed');
+      setSocket(null);
+      return;
+    }
+    setStatus('connecting');
     const ws = connect();
     return () => {
-      ws.close();
+      ws?.close();
+      if (wsRef.current === ws) wsRef.current = null;
     };
-  }, [connect]);
+  }, [connect, enabled, token]);
 
   const sendMessage = useCallback((data: string) => {
     if (wsRef.current?.readyState === WebSocket.OPEN) {
@@ -63,13 +73,9 @@ export const useWebSocket = () => {
   }, []);
 
   const subscribe = useCallback((topic: string, fn: Listener) => {
-    if (!listnerRef.current.has(topic)) {
-      listnerRef.current.set(topic, new Set());
-    }
+    if (!listnerRef.current.has(topic)) listnerRef.current.set(topic, new Set());
     listnerRef.current.get(topic)!.add(fn);
-    return () => {
-      listnerRef.current.get(topic)!.delete(fn);
-    };
+    return () => listnerRef.current.get(topic)?.delete(fn);
   }, []);
 
   return { socket, status, sendMessage, subscribe };
