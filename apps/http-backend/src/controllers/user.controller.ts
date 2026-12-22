@@ -3,6 +3,16 @@ import { catchAsync } from "../utils/AsyncApi.js";
 import { userServices } from "../services/auth.services.js";
 
 export const userController = {
+  GuestSession: catchAsync(
+    async (req: Request, res: Response) => {
+      const response = await userServices.CreateGuestSession(req.body);
+      res.status(201).json({
+        status: "success",
+        message: "Guest session created",
+        data: response,
+      });
+    },
+  ),
   SignupUser: catchAsync(
     async (req: Request, res: Response, next: NextFunction) => {
       const data = req.body;
