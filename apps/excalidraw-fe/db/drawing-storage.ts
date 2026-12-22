@@ -159,7 +159,7 @@ export async function replaceProjectDrawings(
   projectId: string,
   shapes: Shapes[],
 ): Promise<void> {
-  await db.transaction('rw', db.drawings, async () => {
+  await db.transaction('rw', db.drawings, db.settings, async () => {
     await db.drawings.where('projectId').equals(projectId).delete();
     const now = Date.now();
     if (!shapes.length) return;
