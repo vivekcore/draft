@@ -7,11 +7,22 @@ export const roomController = {
     async (req: Request, res: Response, next: NextFunction) => {
       const userId = req.userId;
       const name = req.body.name || "Untitled";
-      const response = await roomServices.createRoom(userId, name);
+      const initialShapes = Array.isArray(req.body.shapes) ? req.body.shapes : [];
+      const response = await roomServices.createRoom(userId, name, initialShapes);
 
       res.status(200).json({
         status: "success",
         message: "Room Created",
+        data: response,
+      });
+    },
+  ),
+  endRoom: catchAsync(
+    async (req: Request, res: Response) => {
+      const response = await roomServices.endRoom(req.userId, Number(req.body.roomId));
+      res.status(200).json({
+        status: "success",
+        message: "Collaboration ended",
         data: response,
       });
     },
