@@ -4,7 +4,8 @@ import { BACKEND_URL } from '@/config';
 import type { Listener } from '@/hooks/useWebSocket';
 import { api } from '@/lib/axios';
 import { MessageSquare, Send } from 'lucide-react';
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 
 interface ChatMessage {
   id?: string | number;
