@@ -23,6 +23,9 @@ export default function LocalCanvas() {
   const gameRef = useRef<LocalGame>(null);
   const router = useRouter();
   const [showConfirm, setShowConfirm] = useState(false);
+  const [textPlacement, setTextPlacement] = useState<{ x: number; y: number } | null>(null);
+  const [textValue, setTextValue] = useState('');
+  const textInputRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     colorRef.current = color;
@@ -46,6 +49,10 @@ export default function LocalCanvas() {
 
 
   useEffect(() => {
+    if (textPlacement) textInputRef.current?.focus();
+  }, [textPlacement]);
+
+  useEffect(() => {
     if (!canvasRef.current) return;
     const game = new LocalGame(
       canvasRef.current,
@@ -55,6 +62,10 @@ export default function LocalCanvas() {
       edgeTypeRef,
       shapeRef,
       () => setShape(null),
+      (x, y) => {
+        setTextValue('');
+        setTextPlacement({ x, y });
+      },
     );
     gameRef.current = game;
     return () => game.destroy();
@@ -101,12 +112,29 @@ export default function LocalCanvas() {
         case 'x':
           setShape('eraser');
           break;
+        case 'n':
+          setShape('text');
+          break;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
+
+  const cancelText = () => {
+    setTextPlacement(null);
+    setTextValue('');
+  };
+
+  const commitText = () => {
+    if (!textPlacement || !textValue.trim()) {
+      cancelText();
+      return;
+    }
+    gameRef.current?.addText(textValue, textPlacement.x, textPlacement.y);
+    cancelText();
+  };
 
   const handleClearCanvas = async () => {
     await deleteAllDrawings();
@@ -142,6 +170,52 @@ export default function LocalCanvas() {
         title="Untitled sketch"
         mode="private"
       />
+
+      {textPlacement && (
+        <div
+          className="fixed z-30 w-72 max-w-[calc(100vw-1.5rem)] rounded-xl border border-neutral-700 bg-neutral-900 p-2 shadow-2xl shadow-black/40"
+          style={{ left: textPlacement.x, top: textPlacement.y }}
+        >
+          <textarea
+            ref={textInputRef}
+            value={textValue}
+            onChange={(event) => setTextValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                commitText();
+              } else if (event.key === 'Escape') {
+                event.preventDefault();
+                cancelText();
+              }
+            }}
+            rows={3}
+            placeholder="Write something…"
+            aria-label="Text to add to canvas"
+            className="w-full resize-y bg-transparent px-2 py-1.5 text-base outline-none placeholder:text-neutral-500"
+            style={{ color }}
+          />
+          <div className="flex items-center justify-between border-t border-neutral-800 pt-2">
+            <span className="text-[10px] text-neutral-500">Enter to add · Shift + Enter for a new line</span>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={cancelText}
+                className="rounded-lg px-2.5 py-1.5 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-white"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={commitText}
+                className="rounded-lg bg-[#dfc76a] px-2.5 py-1.5 text-xs font-semibold text-[#171613] hover:bg-[#ead47e]"
+              >
+                Add text
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <Warning
         isOpen={showConfirm}
