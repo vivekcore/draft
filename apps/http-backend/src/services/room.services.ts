@@ -3,7 +3,7 @@ import { z } from "zod";
 import { GenerateSlug } from "../utils/slug.js";
 import { ValidationError, NotFoundError, UnauthorizedError } from "@repo/db/error";
 class RoomServices {
-  async createRoom(userId: string, name: string) {
+  async createRoom(userId: string, name: string, initialShapes: any[] = []) {
     const zodSchema = z.object({
       Name: z.string().max(20).min(1),
     });
@@ -20,6 +20,21 @@ class RoomServices {
         adminId: userId,
       },
     });
+
+    const shapes = initialShapes
+      .filter((shape) => shape && typeof shape.id === "string" && typeof shape.type === "string")
+      .slice(0, 1000);
+    if (shapes.length) {
+      await prisma.shape.createMany({
+        data: shapes.map((shape) => ({
+          roomId: data.id,
+          userId,
+          shapeId: shape.id,
+          data: shape,
+        })),
+        skipDuplicates: true,
+      });
+    }
     return data;
   }
   async updateRoom(userId: string, name: string, roomId: number) {
@@ -70,8 +85,13 @@ class RoomServices {
         roomId,
       },
       orderBy: {
-        createdAt: "desc"
-      }
+        createdAt: "asc"
+      },
+      include: {
+        user: {
+          select: { name: true },
+        },
+      },
     });
 
     return data;
@@ -98,6 +118,23 @@ class RoomServices {
    
     return data
   }
+  async endRoom(userId: string, roomId: number) {
+    const room = await prisma.room.findFirst({
+      where: { id: roomId, adminId: userId },
+      include: { shapes: { select: { data: true } } },
+    });
+    if (!room) throw new UnauthorizedError("Only the room owner can end collaboration");
+
+    const shapes = room.shapes.map((shape) => shape.data);
+    await prisma.$transaction(async (transaction) => {
+      await transaction.chat.deleteMany({ where: { roomId } });
+      await transaction.shape.deleteMany({ where: { roomId } });
+      await transaction.room.delete({ where: { id: roomId } });
+    });
+
+    return { shapes };
+  }
+
   async getRoomById(roomId:number){
   const data =  await prisma.room.findFirst({
       where:{id:roomId}
