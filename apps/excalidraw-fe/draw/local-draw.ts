@@ -1,4 +1,4 @@
-import { createDrawing, getAllDrawings, updateShape } from '@/db/drawing-storage';
+import { createDrawing, deleteShape, getAllDrawings, updateShape } from '@/db/drawing-storage';
 import { Shapes, TEdgeType, TStrokeStyle } from './types';
 import { Tshape } from './types';
 
@@ -24,6 +24,11 @@ export class LocalGame {
   private lastY: number;
   private resizeHandle = -1; // -1 = moving, 0+ = resizing
   private original: Shapes | null = null; // copy of the shape before dragging
+  private eraseUndoStack: Shapes[][];
+  private eraseRedoStack: Shapes[][];
+  private erasedThisGesture: Shapes[];
+  private lastEraseX: number;
+  private lastEraseY: number;
   constructor(
     canvas: HTMLCanvasElement,
     strokeColor: { current: string },
@@ -52,6 +57,11 @@ export class LocalGame {
     this.isDragging = false;
     this.lastX = 0;
     this.lastY = 0;
+    this.eraseUndoStack = [];
+    this.eraseRedoStack = [];
+    this.erasedThisGesture = [];
+    this.lastEraseX = 0;
+    this.lastEraseY = 0;
     this.init();
     this.initMouseEvents();
   }
@@ -258,6 +268,16 @@ export class LocalGame {
     this.startX = x;
     this.startY = y;
 
+    if (this.shapeKind.current === 'eraser') {
+      this.selectedShape = null;
+      this.erasedThisGesture = [];
+      this.lastEraseX = x;
+      this.lastEraseY = y;
+      this.eraseAt(x, y);
+      this.ClearCanvas();
+      return;
+    }
+
     if (this.shapeKind.current === null) {
       // a handle on the selected shape wins, otherwise pick a shape
       this.resizeHandle = this.selectedShape
@@ -275,6 +295,16 @@ export class LocalGame {
   };
   private onMouseUp = (e: MouseEvent) => {
     this.clicked = false;
+    if (this.shapeKind.current === 'eraser') {
+      if (this.erasedThisGesture.length) {
+        this.eraseUndoStack.push([...this.erasedThisGesture]);
+        if (this.eraseUndoStack.length > this.maxHistory) this.eraseUndoStack.shift();
+        this.eraseRedoStack = [];
+      }
+      this.erasedThisGesture = [];
+      this.ClearCanvas();
+      return;
+    }
     if (this.shapeKind.current === null) {
       const moved = e.offsetX !== this.startX || e.offsetY !== this.startY;
       if (this.isDragging && this.selectedShape && moved) updateShape(this.selectedShape);
@@ -320,6 +350,23 @@ this.ClearCanvas();
     const x = e.offsetX;
     const y = e.offsetY;
 
+    if (this.shapeKind.current === 'eraser') {
+      const distance = Math.hypot(x - this.lastEraseX, y - this.lastEraseY);
+      const spacing = 5;
+      const steps = Math.max(1, Math.ceil(distance / spacing));
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        this.eraseAt(
+          this.lastEraseX + (x - this.lastEraseX) * t,
+          this.lastEraseY + (y - this.lastEraseY) * t,
+        );
+      }
+      this.lastEraseX = x;
+      this.lastEraseY = y;
+      this.ClearCanvas();
+      return;
+    }
+
     if (this.shapeKind.current === null) {
       if (this.isDragging) this.dragSelected(x, y);
       return;
@@ -364,6 +411,120 @@ this.ClearCanvas();
     }
     this.ctx.stroke();
   };
+  // Remove any shape whose rendered outline intersects the eraser's circular brush.
+  // Path-based hit testing avoids erasing empty areas inside ellipses and polygons.
+  private eraseAt(x: number, y: number) {
+    const radius = 9;
+    const removed: Shapes[] = [];
+
+    this.existingShapes = this.existingShapes.filter((shape) => {
+      const path = this.getShapePath(shape);
+      this.ctx.save();
+      this.ctx.setLineDash([]);
+      this.ctx.lineWidth = shape.attributes.width + radius * 2;
+      const hit = this.ctx.isPointInStroke(path, x, y);
+      this.ctx.restore();
+      if (hit) removed.push(shape);
+      return !hit;
+    });
+
+    if (!removed.length) return;
+    this.shapeCount = this.existingShapes.length;
+    for (const shape of removed) {
+      this.erasedThisGesture.push(shape);
+      void deleteShape(shape.id);
+    }
+    if (this.selectedShape && removed.some((shape) => shape.id === this.selectedShape?.id)) {
+      this.selectedShape = null;
+    }
+  }
+
+  private getShapePath(shape: Shapes): Path2D {
+    const path = new Path2D();
+    const { startX, startY, endX, endY } = shape;
+    switch (shape.type) {
+      case 'rectangle': {
+        const width = endX - startX;
+        const height = endY - startY;
+        if (shape.attributes.edge === 'round') path.roundRect(startX, startY, width, height, 20);
+        else path.rect(startX, startY, width, height);
+        break;
+      }
+      case 'ellipse':
+        path.ellipse(
+          (startX + endX) / 2,
+          (startY + endY) / 2,
+          Math.abs(endX - startX) / 2,
+          Math.abs(endY - startY) / 2,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        break;
+      case 'line':
+        path.moveTo(startX, startY);
+        path.lineTo(endX, endY);
+        break;
+      case 'triangle': {
+        const top = { x: (startX + endX) / 2, y: startY };
+        const left = { x: startX, y: endY };
+        const right = { x: endX, y: endY };
+        if (shape.attributes.edge === 'round') {
+          path.moveTo((top.x + left.x) / 2, (top.y + left.y) / 2);
+          path.arcTo(top.x, top.y, right.x, right.y, 12);
+          path.arcTo(right.x, right.y, left.x, left.y, 12);
+          path.arcTo(left.x, left.y, top.x, top.y, 12);
+        } else {
+          path.moveTo(top.x, top.y);
+          path.lineTo(left.x, left.y);
+          path.lineTo(right.x, right.y);
+        }
+        path.closePath();
+        break;
+      }
+      case 'diamond': {
+        const midX = (startX + endX) / 2;
+        const midY = (startY + endY) / 2;
+        const top = { x: midX, y: startY };
+        const right = { x: endX, y: midY };
+        const bottom = { x: midX, y: endY };
+        const left = { x: startX, y: midY };
+        if (shape.attributes.edge === 'round') {
+          const radius = Math.min(12, Math.abs(endX - startX) / 4, Math.abs(endY - startY) / 4);
+          path.moveTo((left.x + top.x) / 2, (left.y + top.y) / 2);
+          path.arcTo(top.x, top.y, right.x, right.y, radius);
+          path.arcTo(right.x, right.y, bottom.x, bottom.y, radius);
+          path.arcTo(bottom.x, bottom.y, left.x, left.y, radius);
+          path.arcTo(left.x, left.y, top.x, top.y, radius);
+        } else {
+          path.moveTo(top.x, top.y);
+          path.lineTo(right.x, right.y);
+          path.lineTo(bottom.x, bottom.y);
+          path.lineTo(left.x, left.y);
+        }
+        path.closePath();
+        break;
+      }
+      case 'arrow': {
+        const angle = Math.atan2(endY - startY, endX - startX);
+        const headLength = Math.min(16, Math.hypot(endX - startX, endY - startY) / 2);
+        const headAngle = Math.PI / 6;
+        path.moveTo(startX, startY);
+        path.lineTo(endX, endY);
+        path.moveTo(endX, endY);
+        path.lineTo(endX - headLength * Math.cos(angle - headAngle), endY - headLength * Math.sin(angle - headAngle));
+        path.moveTo(endX, endY);
+        path.lineTo(endX - headLength * Math.cos(angle + headAngle), endY - headLength * Math.sin(angle + headAngle));
+        break;
+      }
+      case 'pencil':
+        path.moveTo(startX, startY);
+        path.lineTo(endX, endY);
+        break;
+    }
+    return path;
+  }
+
   private getHandles(shape: Shapes) {
     const { startX, startY, endX, endY } = shape;
     if (shape.type === 'line' || shape.type === 'arrow') {
@@ -740,16 +901,39 @@ this.ClearCanvas();
 
   undo() {
     this.selectedShape = null;
+    const erased = this.eraseUndoStack.pop();
+    if (erased) {
+      this.existingShapes.push(...erased);
+      this.shapeCount = this.existingShapes.length;
+      this.eraseRedoStack.push(erased);
+      for (const shape of erased) void createDrawing(shape);
+      this.ClearCanvas();
+      return;
+    }
     const popped = this.existingShapes.pop();
     if (!popped) return;
     this.history.push(popped);
+    this.shapeCount = this.existingShapes.length;
+    void deleteShape(popped.id);
     this.ClearCanvas();
   }
   redo() {
     this.selectedShape = null;
+    const erased = this.eraseRedoStack.pop();
+    if (erased) {
+      const erasedIds = new Set(erased.map((shape) => shape.id));
+      this.existingShapes = this.existingShapes.filter((shape) => !erasedIds.has(shape.id));
+      this.shapeCount = this.existingShapes.length;
+      this.eraseUndoStack.push(erased);
+      for (const shape of erased) void deleteShape(shape.id);
+      this.ClearCanvas();
+      return;
+    }
     const popped = this.history.pop();
     if (!popped) return;
     this.existingShapes.push(popped);
+    this.shapeCount = this.existingShapes.length;
+    void createDrawing(popped);
     this.ClearCanvas();
   }
 
