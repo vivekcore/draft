@@ -2,6 +2,14 @@ import { createDrawing, deleteShape, getAllDrawings, updateShape } from '@/db/dr
 import { Shapes, TEdgeType, TStrokeStyle } from './types';
 import { Tshape } from './types';
 
+export type LocalDrawSync = {
+  initialShapes: Shapes[];
+  onCreate: (shape: Shapes) => void;
+  onUpdate: (shape: Shapes) => void;
+  onDelete: (shapeId: string) => void;
+  onDeleteAll?: () => void;
+};
+
 const ERASER_CURSOR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="white" stroke-width="1.5"/></svg>';
 const ERASER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(ERASER_CURSOR_SVG)}") 9 9, crosshair`;
 
@@ -41,6 +49,8 @@ export class LocalGame {
     shapeKind: { current: Tshape },
     private onShapeCreated: () => void = () => {},
     private onTextRequest: (x: number, y: number) => void = () => {},
+    private projectId: string = 'default-project',
+    private sync?: LocalDrawSync,
   ) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
@@ -114,7 +124,9 @@ export class LocalGame {
     this.canvas.height = window.innerHeight;
     if (!this.ctx) return;
 
-    this.existingShapes = await this.getShapes();
+    this.existingShapes = this.sync
+      ? [...this.sync.initialShapes]
+      : await this.getShapes();
     this.shapeCount = this.existingShapes.length;
     if (this.destroyed) return;
 
@@ -359,14 +371,60 @@ export class LocalGame {
     this.shapeCount = this.existingShapes.length;
     this.selectedShape = shape;
     this.shapeKind.current = null;
-    void createDrawing(shape);
+    this.persistCreate(shape);
     this.onShapeCreated();
+    this.ClearCanvas();
+  }
+
+  private persistCreate(shape: Shapes) {
+    if (this.sync) this.sync.onCreate(shape);
+    else void createDrawing(shape, this.projectId);
+  }
+
+  private persistUpdate(shape: Shapes) {
+    if (this.sync) this.sync.onUpdate(shape);
+    else void updateShape(shape, this.projectId);
+  }
+
+  private persistDelete(shapeId: string) {
+    if (this.sync) this.sync.onDelete(shapeId);
+    else void deleteShape(shapeId, this.projectId);
+  }
+
+  applyRemoteCreate(shape: Shapes) {
+    const index = this.existingShapes.findIndex((item) => item.id === shape.id);
+    if (index >= 0) this.existingShapes[index] = shape;
+    else this.existingShapes.push(shape);
+    this.shapeCount = this.existingShapes.length;
+    this.ClearCanvas();
+  }
+
+  applyRemoteUpdate(shape: Shapes) {
+    const index = this.existingShapes.findIndex((item) => item.id === shape.id);
+    if (index >= 0) this.existingShapes[index] = shape;
+    else this.existingShapes.push(shape);
+    if (this.selectedShape?.id === shape.id) this.selectedShape = shape;
+    this.shapeCount = this.existingShapes.length;
+    this.ClearCanvas();
+  }
+
+  applyRemoteDelete(shapeId: string) {
+    this.existingShapes = this.existingShapes.filter((shape) => shape.id !== shapeId);
+    if (this.selectedShape?.id === shapeId) this.selectedShape = null;
+    this.shapeCount = this.existingShapes.length;
+    this.ClearCanvas();
+  }
+
+  applyRemoteClear() {
+    this.existingShapes = [];
+    this.selectedShape = null;
+    this.shapeCount = 0;
     this.ClearCanvas();
   }
 
   async getShapes() {
     try {
-      const res = await getAllDrawings();
+      const res = await getAllDrawings(this.projectId);
       // oldest first, so newer shapes stay on top
       const resposne = res.sort((a, b) => a.createdAt - b.createdAt).map((e) => e.elements);
       return resposne;
@@ -443,7 +501,7 @@ export class LocalGame {
     }
     if (this.shapeKind.current === null) {
       const moved = e.offsetX !== this.startX || e.offsetY !== this.startY;
-      if (this.isDragging && this.selectedShape && moved) updateShape(this.selectedShape);
+      if (this.isDragging && this.selectedShape && moved) this.persistUpdate(this.selectedShape);
       this.isDragging = false;
       this.updateCursorAt(e.offsetX, e.offsetY);
       return;
@@ -587,7 +645,7 @@ this.ClearCanvas();
     this.shapeCount = this.existingShapes.length;
     for (const shape of removed) {
       this.erasedThisGesture.push(shape);
-      void deleteShape(shape.id);
+      this.persistDelete(shape.id);
     }
     if (this.selectedShape && removed.some((shape) => shape.id === this.selectedShape?.id)) {
       this.selectedShape = null;
@@ -958,7 +1016,7 @@ this.ClearCanvas();
     };
     this.existingShapes.push(shape);
 
-    createDrawing(shape);
+    this.persistCreate(shape);
   }
   BroadCastEllipse(width: number, height: number) {
     const shape: Shapes = {
@@ -976,7 +1034,7 @@ this.ClearCanvas();
       },
     };
     this.existingShapes.push(shape);
-    createDrawing(shape);
+    this.persistCreate(shape);
   }
   BroadCastLine(offsetX: number, offsetY: number) {
     const shape: Shapes = {
@@ -994,7 +1052,7 @@ this.ClearCanvas();
       },
     };
     this.existingShapes.push(shape);
-    createDrawing(shape);
+    this.persistCreate(shape);
   }
   BroadCastTriangle(offsetX: number, offsetY: number) {
     const shape: Shapes = {
@@ -1012,7 +1070,7 @@ this.ClearCanvas();
       },
     };
     this.existingShapes.push(shape);
-    createDrawing(shape);
+    this.persistCreate(shape);
   }
 
   BroadCastDiamond(offsetX: number, offsetY: number) {
@@ -1031,7 +1089,7 @@ this.ClearCanvas();
       },
     };
     this.existingShapes.push(shape);
-    createDrawing(shape);
+    this.persistCreate(shape);
   }
 
   BroadCastArrow(offsetX: number, offsetY: number) {
@@ -1050,7 +1108,7 @@ this.ClearCanvas();
       },
     };
     this.existingShapes.push(shape);
-    createDrawing(shape);
+    this.persistCreate(shape);
   }
   //functionalities
 
@@ -1061,7 +1119,7 @@ this.ClearCanvas();
       this.existingShapes.push(...erased);
       this.shapeCount = this.existingShapes.length;
       this.eraseRedoStack.push(erased);
-      for (const shape of erased) void createDrawing(shape);
+      for (const shape of erased) this.persistCreate(shape);
       this.ClearCanvas();
       return;
     }
@@ -1069,7 +1127,7 @@ this.ClearCanvas();
     if (!popped) return;
     this.history.push(popped);
     this.shapeCount = this.existingShapes.length;
-    void deleteShape(popped.id);
+    this.persistDelete(popped.id);
     this.ClearCanvas();
   }
   redo() {
@@ -1080,7 +1138,7 @@ this.ClearCanvas();
       this.existingShapes = this.existingShapes.filter((shape) => !erasedIds.has(shape.id));
       this.shapeCount = this.existingShapes.length;
       this.eraseUndoStack.push(erased);
-      for (const shape of erased) void deleteShape(shape.id);
+      for (const shape of erased) this.persistDelete(shape.id);
       this.ClearCanvas();
       return;
     }
@@ -1088,7 +1146,7 @@ this.ClearCanvas();
     if (!popped) return;
     this.existingShapes.push(popped);
     this.shapeCount = this.existingShapes.length;
-    void createDrawing(popped);
+    this.persistCreate(popped);
     this.ClearCanvas();
   }
 
