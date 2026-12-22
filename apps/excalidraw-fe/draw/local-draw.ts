@@ -2,8 +2,8 @@ import { createDrawing, deleteShape, getAllDrawings, updateShape } from '@/db/dr
 import { Shapes, TEdgeType, TStrokeStyle } from './types';
 import { Tshape } from './types';
 
-const ERASER_CURSOR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><path d="m7 21-4.2-4.2a2.4 2.4 0 0 1 0-3.4l8.6-8.6a2.4 2.4 0 0 1 3.4 0l4.6 4.6a2.4 2.4 0 0 1 0 3.4L12 21Z" fill="#171613" stroke="#dfc76a" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 11.5 7 7" fill="none" stroke="#dfc76a" stroke-width="1.8" stroke-linecap="round"/><path d="M7 21h14" fill="none" stroke="#dfc76a" stroke-width="1.8" stroke-linecap="round"/></svg>';
-const ERASER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(ERASER_CURSOR_SVG)}") 6 22, crosshair`;
+const ERASER_CURSOR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18"><circle cx="9" cy="9" r="6.5" fill="none" stroke="white" stroke-width="1.5"/></svg>';
+const ERASER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(ERASER_CURSOR_SVG)}") 9 9, crosshair`;
 
 export class LocalGame {
   private canvas: HTMLCanvasElement;
