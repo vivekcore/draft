@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { Crown, DoorOpen, Shield, UserRound, Users, X } from 'lucide-react';
 import { LocalGame, type LocalDrawSync } from '@/draw/local-draw';
@@ -90,7 +91,7 @@ export default function RoomCanvas({
     }
   }, []);
 
-  const handleGuestJoin = async (event: React.FormEvent) => {
+  const handleGuestJoin = async (event: FormEvent) => {
     event.preventDefault();
     setIdentityError('');
     try {
