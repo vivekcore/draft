@@ -85,7 +85,7 @@ export default function LocalCanvas() {
           break;
         case 't':
         case '5':
-          setShape('triangle')
+          setShape('triangle');
           break;
         case 'l':
         case '6':
@@ -93,7 +93,7 @@ export default function LocalCanvas() {
           break;
         case 'a':
         case '7':
-          setShape('arrow')
+          setShape('arrow');
           break;
       }
     };

@@ -22,19 +22,19 @@ export type Shapes =
   | {
       id: string;
       type: 'rectangle';
-      X: number;
-      Y: number;
-      width: number;
-      height: number;
+      startX: number;
+      startY: number;
+      endX: number;
+      endY: number;
       attributes: ShapesAttributes;
     }
   | {
       id: string;
       type: 'ellipse';
-      centerX: number;
-      centerY: number;
-      radiusX: number;
-      radiusY: number;
+      startX: number;
+      startY: number;
+      endX: number;
+      endY: number;
       attributes: ShapesAttributes;
     }
   | {
