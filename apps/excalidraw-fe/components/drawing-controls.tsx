@@ -16,6 +16,7 @@ import {
   Diamond,
   MoveRight,
   Eraser,
+  Share2,
   Type,
   type LucideIcon,
 } from 'lucide-react';
@@ -64,6 +65,7 @@ interface DrawingControlsProps {
   copied?: boolean;
   onCopyRoomId?: () => void;
   onClear?: () => void;
+  onCollaborate?: () => void;
 }
 
 export default function DrawingControls({
@@ -86,6 +88,7 @@ export default function DrawingControls({
   copied = false,
   onCopyRoomId,
   onClear,
+  onCollaborate,
 }: DrawingControlsProps) {
   return (
     <>
@@ -129,6 +132,17 @@ export default function DrawingControls({
               )}
             </button>
           )}
+          {mode === 'private' && onCollaborate && (
+            <button
+              type="button"
+              onClick={onCollaborate}
+              className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#dfc76a] px-2.5 text-[11px] font-semibold text-[#171613] transition-colors hover:bg-[#ecd981]"
+              title="Start a live collaboration from this project"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Collaborate</span>
+            </button>
+          )}
           {onClear && (
             <button
               type="button"
@@ -145,9 +159,7 @@ export default function DrawingControls({
         aria-label="Drawing tools"
         className="pointer-events-auto absolute left-1/2 top-1/2 z-40 flex max-w-[calc(100vw-9rem)] -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 overflow-x-auto rounded-xl border p-1 transition-all duration-200 sm:gap-1 scrollbar-none shadow-lg shadow-black/20 backdrop-blur-md border-neutral-800 bg-neutral-900/95"
       >
-        {tools
-          .filter(({ id }) => mode === 'private' || id !== 'text')
-          .map(({ id, label, shortcut, icon: Icon }) => {
+        {tools.map(({ id, label, shortcut, icon: Icon }) => {
           const isActive = shape === id;
           return (
             <button
