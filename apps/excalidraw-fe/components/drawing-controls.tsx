@@ -16,6 +16,7 @@ import {
   Diamond,
   MoveRight,
   Eraser,
+  Type,
   type LucideIcon,
 } from 'lucide-react';
 import type { TEdgeType, Tshape, TStrokeStyle } from '@/draw/types';
@@ -40,6 +41,7 @@ const tools: {
   { id: 'line', label: 'Line', shortcut: 'L', icon: Minus },
   { id: 'arrow', label: 'Arrow', shortcut: 'A', icon: MoveRight },
   { id: 'eraser', label: 'Eraser', shortcut: 'X', icon: Eraser },
+  { id: 'text', label: 'Text', shortcut: 'N', icon: Type },
 ];
 
 interface DrawingControlsProps {
