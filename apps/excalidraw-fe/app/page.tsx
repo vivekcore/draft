@@ -14,7 +14,7 @@ const features = [
     icon: LockKeyhole,
     title: 'Yours, by default',
     description:
-      'Start sketching right away. Your personal drawings stay in this browser.',
+      'Open workspace right away. Your personal drawings stay in this browser.',
     color: 'bg-[#dfc76a]/10 text-[#dfc76a]',
   },
   {
@@ -51,16 +51,16 @@ export default function Home() {
         </Link>
         <nav className="flex items-center gap-2 sm:gap-3">
           <Link
-            href="/sign-in"
+            href="/workspace"
             className="rounded-xl px-3 py-2 text-sm font-medium text-[#c4c0b7] transition-colors hover:bg-[#292721] hover:text-white sm:px-4"
           >
-            Sign in
+            My workspace
           </Link>
           <Link
-            href="/sign-up"
+            href="/room"
             className="rounded-xl border border-[#454238] bg-[#292721] px-3.5 py-2.5 text-sm font-semibold text-[#f4f0e8] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5a5649] hover:bg-[#343229] sm:px-4"
           >
-            Create account
+            Collaborate
           </Link>
         </nav>
       </header>
@@ -82,7 +82,7 @@ export default function Home() {
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
             <Link
-              href="/draw"
+              href="/workspace"
               className="group inline-flex items-center justify-center gap-2 rounded-xl bg-[#dfc76a] px-5 py-3.5 text-sm font-semibold text-[#171613] shadow-lg shadow-black/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#ecd981] hover:shadow-xl"
             >
               Open a canvas
