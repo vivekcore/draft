@@ -43,6 +43,7 @@ export default function LocalCanvas() {
     shapeRef.current = shape;
   }, [shape]);
 
+
   useEffect(() => {
     if (!canvasRef.current) return;
     const game = new LocalGame(
@@ -51,7 +52,7 @@ export default function LocalCanvas() {
       strokeWidthRef,
       strokeStyleRef,
       edgeTypeRef,
-      shapeRef,
+      shapeRef
     );
     gameRef.current = game;
     return () => game.destroy();

@@ -1,4 +1,4 @@
-import { createDrawing, getAllDrawings } from '@/db/drawing-storage';
+import { createDrawing, getAllDrawings, updateShape } from '@/db/drawing-storage';
 import { Shapes, TEdgeType, TStrokeStyle } from './types';
 import { Tshape } from './types';
 
@@ -22,7 +22,8 @@ export class LocalGame {
   private isDragging: boolean;
   private lastX: number;
   private lastY: number;
-
+  private resizeHandle = -1; // -1 = moving, 0+ = resizing
+  private original: Shapes | null = null; // copy of the shape before dragging
   constructor(
     canvas: HTMLCanvasElement,
     strokeColor: { current: string },
@@ -55,6 +56,11 @@ export class LocalGame {
     this.initMouseEvents();
   }
 
+  changeShape(){
+    this.shapeKind.current = null;
+    return this.shapeKind.current;
+  }
+
   async init() {
     this.canvas.width = window.innerWidth;
     this.canvas.height = window.innerHeight;
@@ -74,6 +80,7 @@ export class LocalGame {
     this.existingShapes.forEach((shape) => {
       this.drawShapes(shape);
     });
+    if (this.selectedShape) this.drawSelection(this.selectedShape);
   }
   getStrokeType(type: TStrokeStyle = this.strokeStyle.current) {
     if (type === 'Solid') {
@@ -85,42 +92,27 @@ export class LocalGame {
     }
   }
   drawShapes(shape: Shapes) {
-    this.ctx.strokeStyle = this.strokeColor.current;
-    this.ctx.lineWidth = this.strokeWidth.current;
-
-    this.getStrokeType();
+    this.ctx.strokeStyle = shape.attributes.color;
+    this.ctx.lineWidth = shape.attributes.width;
+    this.getStrokeType(shape.attributes.style);
     this.ctx.beginPath();
     switch (shape.type) {
-      case 'rectangle':
+      case 'rectangle': {
+        const w = shape.endX - shape.startX;
+        const h = shape.endY - shape.startY;
         if (shape.attributes.edge === 'round') {
-          this.ctx.roundRect(
-            shape.startX,
-            shape.startX,
-            shape.endX,
-            shape.endY,
-            20,
-          );
+          this.ctx.roundRect(shape.startX, shape.startY, w, h, 20);
         } else {
-          this.ctx.strokeRect(
-            shape.startX,
-            shape.startY,
-            shape.endX,
-            shape.endY,
-          );
+          this.ctx.rect(shape.startX, shape.startY, w, h);
         }
-        this.ctx.strokeStyle = shape.attributes.color;
-        this.ctx.lineWidth = shape.attributes.width;
-        this.getStrokeType(shape.attributes.style);
         break;
+      }
       case 'ellipse':
-        this.ctx.strokeStyle = shape.attributes.color;
-        this.ctx.lineWidth = shape.attributes.width;
-        this.getStrokeType(shape.attributes.style);
         this.ctx.ellipse(
-          shape.startX,
-          shape.startY,
-          shape.endX,
-          shape.endY,
+          (shape.startX + shape.endX) / 2,
+          (shape.startY + shape.endY) / 2,
+          Math.abs(shape.endX - shape.startX) / 2,
+          Math.abs(shape.endY - shape.startY) / 2,
           0,
           0,
           2 * Math.PI,
@@ -239,7 +231,8 @@ export class LocalGame {
   async getShapes() {
     try {
       const res = await getAllDrawings();
-      const resposne = res.map((e) => e.elements);
+      // oldest first, so newer shapes stay on top
+      const resposne = res.sort((a, b) => a.createdAt - b.createdAt).map((e) => e.elements);
       return resposne;
     } catch (error) {
       console.log(JSON.stringify(error));
@@ -260,19 +253,34 @@ export class LocalGame {
 
   private onMouseDown = (e: MouseEvent) => {
     const x = e.offsetX;
-    const y = e.offsetY
+    const y = e.offsetY;
     this.clicked = true;
     this.startX = x;
     this.startY = y;
-    this.selectedShape = this.pickShape(x, y); // null = clicked empty space, deselects
-    this.isDragging = !!this.selectedShape;
-    this.lastX = x;
-    this.lastY = y;
-     this.redraw();
+
+    if (this.shapeKind.current === null) {
+      // a handle on the selected shape wins, otherwise pick a shape
+      this.resizeHandle = this.selectedShape
+        ? this.getHandles(this.selectedShape).findIndex(
+            (h) => Math.abs(h.x - x) <= 8 && Math.abs(h.y - y) <= 8,
+          )
+        : -1;
+      if (this.resizeHandle === -1) this.selectedShape = this.pickShape(x, y);
+      this.isDragging = !!this.selectedShape;
+      this.original = this.selectedShape ? { ...this.selectedShape } : null;
+    } else {
+      this.selectedShape = null;
+    }
+    this.ClearCanvas();
   };
   private onMouseUp = (e: MouseEvent) => {
     this.clicked = false;
-    this.isDragging = false;
+    if (this.shapeKind.current === null) {
+      const moved = e.offsetX !== this.startX || e.offsetY !== this.startY;
+      if (this.isDragging && this.selectedShape && moved) updateShape(this.selectedShape);
+      this.isDragging = false;
+      return;
+    }
     const width = e.offsetX - this.startX;
     const height = e.offsetY - this.startY;
 
@@ -300,25 +308,21 @@ export class LocalGame {
     }
     this.ClearCanvas();
   };
-  private onMouseMove = (e:MouseEvent) => {
+  private onMouseMove = (e: MouseEvent) => {
     if (this.clicked === false) return;
-    if (!this.isDragging || !this.selectedShape) return;
-    const x = e.offsetX
-    const y = e.offsetY
-    const dx = x - this.lastX;
-    const dy = y - this.lastY;
+    const x = e.offsetX;
+    const y = e.offsetY;
 
-    this.selectedShape.startX += dx;
-    this.selectedShape.endX += dx;
-    this.selectedShape.startY += dy;
-    this.selectedShape.endY += dy;
-
-    this.lastX = x;
-    this.lastY = y;
+    if (this.shapeKind.current === null) {
+      if (this.isDragging) this.dragSelected(x, y);
+      return;
+    }
     const width = x - this.startX;
     const height = y - this.startY;
     this.ClearCanvas();
     this.getStrokeType();
+    this.ctx.strokeStyle = this.strokeColor.current;
+    this.ctx.lineWidth = this.strokeWidth.current;
 
     this.ctx.beginPath();
     switch (this.shapeKind.current) {
@@ -352,16 +356,60 @@ export class LocalGame {
         break;
     }
     this.ctx.stroke();
-    this.redraw();
   };
-  redraw() {
-    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
-
-    for (const shape of this.existingShapes) {
-      this.drawShapes(shape); // your existing switch/case drawing code
+  private getHandles(shape: Shapes) {
+    const { startX, startY, endX, endY } = shape;
+    if (shape.type === 'line' || shape.type === 'arrow') {
+      return [
+        { x: startX, y: startY },
+        { x: endX, y: endY },
+      ];
     }
+    const left = Math.min(startX, endX);
+    const right = Math.max(startX, endX);
+    const top = Math.min(startY, endY);
+    const bottom = Math.max(startY, endY);
+    // order matters: the opposite corner of i is 3 - i
+    return [
+      { x: left, y: top },
+      { x: right, y: top },
+      { x: left, y: bottom },
+      { x: right, y: bottom },
+    ];
+  }
 
-    if (this.selectedShape) this.drawSelection(this.selectedShape);
+  private dragSelected(x: number, y: number) {
+    const shape = this.selectedShape;
+    const from = this.original;
+    if (!shape || !from) return;
+
+    if (this.resizeHandle === -1) {
+      const dx = x - this.startX;
+      const dy = y - this.startY;
+      shape.startX = from.startX + dx;
+      shape.startY = from.startY + dy;
+      shape.endX = from.endX + dx;
+      shape.endY = from.endY + dy;
+    } else if (shape.type === 'line' || shape.type === 'arrow') {
+      if (this.resizeHandle === 0) {
+        shape.startX = x;
+        shape.startY = y;
+      } else {
+        shape.endX = x;
+        shape.endY = y;
+      }
+    } else {
+      // keep the opposite corner fixed
+      const anchor = this.getHandles(from)[3 - this.resizeHandle];
+      // keeps upside-down triangles upside down
+      const flipX = from.startX > from.endX;
+      const flipY = from.startY > from.endY;
+      shape.startX = (flipX ? Math.max : Math.min)(anchor.x, x);
+      shape.endX = (flipX ? Math.min : Math.max)(anchor.x, x);
+      shape.startY = (flipY ? Math.max : Math.min)(anchor.y, y);
+      shape.endY = (flipY ? Math.min : Math.max)(anchor.y, y);
+    }
+    this.ClearCanvas();
   }
 
   private drawSelection(shape: Shapes) {
@@ -375,7 +423,15 @@ export class LocalGame {
     this.ctx.strokeStyle = '#4f8cff';
     this.ctx.lineWidth = 1;
     this.ctx.setLineDash([5, 4]);
-    this.ctx.strokeRect(x, y, w, h);
+    if (shape.type !== 'line' && shape.type !== 'arrow') {
+      this.ctx.strokeRect(x, y, w, h);
+    }
+    // the little squares you drag to resize
+    this.ctx.setLineDash([]);
+    this.ctx.fillStyle = '#4f8cff';
+    for (const p of this.getHandles(shape)) {
+      this.ctx.fillRect(p.x - 4, p.y - 4, 8, 8);
+    }
     this.ctx.restore();
   }
   private hitTest(shape: Shapes, x: number, y: number): boolean {
@@ -568,11 +624,11 @@ export class LocalGame {
       type: 'rectangle',
       startX: this.startX,
       startY: this.startY,
-      endX: width,
-      endY: height,
+      endX: this.startX + width,
+      endY: this.startY + height,
       attributes: {
         style: this.strokeStyle.current,
-        color: this.strokeStyle.current,
+        color: this.strokeColor.current,
         width: this.strokeWidth.current,
         edge: this.edgeType.current,
       },
@@ -582,19 +638,13 @@ export class LocalGame {
     createDrawing(shape);
   }
   BroadCastEllipse(width: number, height: number) {
-    const centerX = this.startX + width / 2;
-    const centerY = this.startY + height / 2;
-
-    const radiusX = Math.abs(width / 2);
-    const radiusY = Math.abs(height / 2);
-
     const shape: Shapes = {
       id: crypto.randomUUID(),
       type: 'ellipse',
-      startX: centerX,
-      startY: centerY,
-      endX: radiusX,
-      endY: radiusY,
+      startX: this.startX,
+      startY: this.startY,
+      endX: this.startX + width,
+      endY: this.startY + height,
       attributes: {
         style: this.strokeStyle.current,
         color: this.strokeColor.current,
@@ -682,12 +732,14 @@ export class LocalGame {
   //functionalities
 
   undo() {
+    this.selectedShape = null;
     const popped = this.existingShapes.pop();
     if (!popped) return;
     this.history.push(popped);
     this.ClearCanvas();
   }
   redo() {
+    this.selectedShape = null;
     const popped = this.history.pop();
     if (!popped) return;
     this.existingShapes.push(popped);

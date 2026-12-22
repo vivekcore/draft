@@ -33,6 +33,12 @@ export async function saveDrawing(drawing: Drawing) {
   });
 }
 
+export async function updateShape(shape: Shapes) {
+  await db.drawings
+    .filter((d) => d.elements.id === shape.id)
+    .modify({ elements: shape, updatedAt: Date.now() });
+}
+
 export async function deleteDrawing(id: string) {
   await db.drawings.delete(id);
 }
