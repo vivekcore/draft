@@ -1,19 +1,10 @@
 'use client';
 
-import { getToken } from '@/utils/token';
 import { DoorOpen, Plus, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
 
 const Page = () => {
   const router = useRouter();
-
-  useEffect(() => {
-    const token = getToken();
-    if (!token || token === 'undefined') {
-      router.push('/sign-in');
-    }
-  }, [router]);
 
   return (
     <div className="pixel-page flex flex-1 items-center justify-center px-5 py-8">
@@ -31,7 +22,7 @@ const Page = () => {
               </p>
             </div>
             <div className="pixel-stat px-4 py-3 font-mono text-xs font-black uppercase text-[var(--pixel-cyan)]">
-              Realtime ready
+              Guest collaboration
             </div>
           </div>
         </section>
@@ -70,7 +61,7 @@ const Page = () => {
 
         <div className="flex items-center gap-2 font-mono text-xs font-black uppercase text-[var(--pixel-muted)]">
           <Users className="h-4 w-4 text-[var(--pixel-green)]" />
-          Shape sync and chat use the existing realtime channel.
+          Join with a display name. The room owner can remove participants or end the session.
         </div>
       </main>
     </div>
