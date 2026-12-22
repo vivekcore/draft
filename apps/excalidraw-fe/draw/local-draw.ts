@@ -75,6 +75,8 @@ export class LocalGame {
   updateToolCursor() {
     if (this.shapeKind.current === 'eraser') {
       this.canvas.style.cursor = ERASER_CURSOR;
+    } else if (this.shapeKind.current === 'text') {
+      this.canvas.style.cursor = 'text';
     } else if (this.shapeKind.current !== null) {
       this.canvas.style.cursor = 'crosshair';
     } else {
@@ -85,6 +87,10 @@ export class LocalGame {
   private updateCursorAt(x: number, y: number) {
     if (this.shapeKind.current === 'eraser') {
       this.canvas.style.cursor = ERASER_CURSOR;
+      return;
+    }
+    if (this.shapeKind.current === 'text') {
+      this.canvas.style.cursor = 'text';
       return;
     }
     if (this.shapeKind.current !== null) {
