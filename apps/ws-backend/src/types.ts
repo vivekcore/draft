@@ -1,4 +1,5 @@
 import { WebSocket } from "ws";
+
 export interface IncomingMessage {
   type:
     | "auth"
@@ -7,13 +8,17 @@ export interface IncomingMessage {
     | "chat"
     | "shape:create"
     | "shape:update"
-    | "shape:delete";
+    | "shape:delete"
+    | "participant:kick"
+    | "collab:end";
   [key: string]: unknown;
 }
 
 export interface Connection {
   ws: WebSocket;
   userId: string;
-  rooms: Set<string>; 
+  displayName: string;
+  isAdmin: boolean;
+  rooms: Set<string>;
   connectedAt: number;
 }
