@@ -7,6 +7,7 @@ export type Tshape =
   | 'line'
   | 'arrow'
   | 'pencil'
+  | 'eraser'
   | null;
 
 export type TStrokeStyle = 'Solid' | 'Dotted' | 'Dashed';
