@@ -158,6 +158,7 @@ export default function LocalCanvas({ projectId }: { projectId: string }) {
 
     try {
       await startGuestSession(displayName);
+      await gameRef.current?.flushPendingWrites();
       const drawings = await getAllDrawings(projectId);
       const response = await api.post('/room/create-room', {
         name: projectName.slice(0, 20) || 'Untitled',
