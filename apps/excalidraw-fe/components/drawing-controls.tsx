@@ -145,7 +145,9 @@ export default function DrawingControls({
         aria-label="Drawing tools"
         className="pointer-events-auto absolute left-1/2 top-1/2 z-40 flex max-w-[calc(100vw-9rem)] -translate-x-1/2 -translate-y-1/2 items-center gap-0.5 overflow-x-auto rounded-xl border p-1 transition-all duration-200 sm:gap-1 scrollbar-none shadow-lg shadow-black/20 backdrop-blur-md border-neutral-800 bg-neutral-900/95"
       >
-        {tools.map(({ id, label, shortcut, icon: Icon }) => {
+        {tools
+          .filter(({ id }) => mode === 'private' || id !== 'text')
+          .map(({ id, label, shortcut, icon: Icon }) => {
           const isActive = shape === id;
           return (
             <button
