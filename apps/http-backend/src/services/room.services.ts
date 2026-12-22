@@ -1,4 +1,5 @@
 import { prisma } from "@repo/db";
+import { randomInt } from "node:crypto";
 import { z } from "zod";
 import { GenerateSlug } from "../utils/slug.js";
 import { ValidationError, NotFoundError, UnauthorizedError } from "@repo/db/error";
@@ -11,15 +12,36 @@ class RoomServices {
     if (!parse.success) {
       throw new ValidationError("Validation Error", parse.error);
     }
-    const slug = GenerateSlug();
     const { Name } = parse.data;
-    const data = await prisma.room.create({
-      data: {
-        name: Name,
-        slug: (await slug).toString(),
-        adminId: userId,
-      },
-    });
+
+    // Generate a collision-checked six-digit room code. Keep the Int primary
+    // key so old room records and existing API routes remain compatible.
+    let data: Awaited<ReturnType<typeof prisma.room.create>> | null = null;
+    for (let attempt = 0; attempt < 20 && !data; attempt++) {
+      const id = randomInt(100000, 1000000);
+      const existing = await prisma.room.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (existing) continue;
+
+      try {
+        data = await prisma.room.create({
+          data: {
+            id,
+            name: Name,
+            slug: (await GenerateSlug()).toString(),
+            adminId: userId,
+          },
+        });
+      } catch (error) {
+        // A concurrent request can claim the same code after our lookup.
+        if ((error as { code?: string }).code !== "P2002") throw error;
+      }
+    }
+    if (!data) {
+      throw new Error("Could not allocate a unique room code. Please try again.");
+    }
 
     const shapes = initialShapes
       .filter((shape) => shape && typeof shape.id === "string" && typeof shape.type === "string")
