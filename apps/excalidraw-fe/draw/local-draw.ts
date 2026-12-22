@@ -40,6 +40,7 @@ export class LocalGame {
     edgeType: { current: TEdgeType },
     shapeKind: { current: Tshape },
     private onShapeCreated: () => void = () => {},
+    private onTextRequest: (x: number, y: number) => void = () => {},
   ) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
@@ -147,6 +148,26 @@ export class LocalGame {
           this.ctx.rect(shape.startX, shape.startY, w, h);
         }
         break;
+      }
+      case 'text': {
+        const left = Math.min(shape.startX, shape.endX);
+        const top = Math.min(shape.startY, shape.endY);
+        const boxWidth = Math.max(1, Math.abs(shape.endX - shape.startX));
+        const boxHeight = Math.max(1, Math.abs(shape.endY - shape.startY));
+        const lineHeight = shape.fontSize * 1.3;
+
+        this.ctx.save();
+        this.ctx.beginPath();
+        this.ctx.rect(left, top, boxWidth, boxHeight);
+        this.ctx.clip();
+        this.ctx.font = `${shape.fontSize}px Arial, sans-serif`;
+        this.ctx.textBaseline = 'top';
+        this.ctx.fillStyle = shape.attributes.color;
+        this.getWrappedTextLines(shape.text, shape.fontSize, boxWidth).forEach((line, index) => {
+          this.ctx.fillText(line, left, top + index * lineHeight, boxWidth);
+        });
+        this.ctx.restore();
+        return;
       }
       case 'ellipse':
         this.ctx.ellipse(
@@ -269,6 +290,74 @@ export class LocalGame {
     }
     this.ctx.stroke();
   }
+  private getWrappedTextLines(text: string, fontSize: number, maxWidth: number): string[] {
+    this.ctx.save();
+    this.ctx.font = `${fontSize}px Arial, sans-serif`;
+    const lines: string[] = [];
+
+    for (const paragraph of text.split('\n')) {
+      if (!paragraph) {
+        lines.push('');
+        continue;
+      }
+
+      let line = '';
+      for (const word of paragraph.split(/\s+/)) {
+        const candidate = line ? `${line} ${word}` : word;
+        if (line && this.ctx.measureText(candidate).width > maxWidth) {
+          lines.push(line);
+          line = word;
+        } else {
+          line = candidate;
+        }
+      }
+      lines.push(line);
+    }
+
+    this.ctx.restore();
+    return lines.length ? lines : [''];
+  }
+
+  addText(text: string, x: number, y: number) {
+    const value = text.replace(/\s+$/, '');
+    if (!value.trim()) return;
+
+    const fontSize = 24;
+    const maxWidth = 360;
+    const lines = this.getWrappedTextLines(value, fontSize, maxWidth);
+    this.ctx.save();
+    this.ctx.font = `${fontSize}px Arial, sans-serif`;
+    const measuredWidth = Math.max(...lines.map((line) => this.ctx.measureText(line).width), fontSize);
+    this.ctx.restore();
+
+    const lineHeight = fontSize * 1.3;
+    const width = Math.min(maxWidth, Math.ceil(measuredWidth));
+    const shape: Shapes = {
+      id: crypto.randomUUID(),
+      type: 'text',
+      text: value,
+      fontSize,
+      startX: x,
+      startY: y,
+      endX: x + width,
+      endY: y + lines.length * lineHeight,
+      attributes: {
+        style: 'Solid',
+        color: this.strokeColor.current,
+        width: 1,
+        edge: 'square',
+      },
+    };
+
+    this.existingShapes.push(shape);
+    this.shapeCount = this.existingShapes.length;
+    this.selectedShape = shape;
+    this.shapeKind.current = null;
+    void createDrawing(shape);
+    this.onShapeCreated();
+    this.ClearCanvas();
+  }
+
   async getShapes() {
     try {
       const res = await getAllDrawings();
@@ -296,6 +385,11 @@ export class LocalGame {
     const x = e.offsetX;
     const y = e.offsetY;
     this.updateCursorAt(x, y);
+    if (this.shapeKind.current === 'text') {
+      this.clicked = false;
+      this.onTextRequest(x, y);
+      return;
+    }
     this.clicked = true;
     this.startX = x;
     this.startY = y;
@@ -329,6 +423,7 @@ export class LocalGame {
   };
   private onMouseUp = (e: MouseEvent) => {
     this.clicked = false;
+    if (this.shapeKind.current === 'text') return;
     if (this.shapeKind.current === 'eraser') {
       if (this.erasedThisGesture.length) {
         this.eraseUndoStack.push([...this.erasedThisGesture]);
@@ -459,12 +554,25 @@ this.ClearCanvas();
     const removed: Shapes[] = [];
 
     this.existingShapes = this.existingShapes.filter((shape) => {
-      const path = this.getShapePath(shape);
-      this.ctx.save();
-      this.ctx.setLineDash([]);
-      this.ctx.lineWidth = shape.attributes.width + radius * 2;
-      const hit = this.ctx.isPointInStroke(path, x, y);
-      this.ctx.restore();
+      let hit = false;
+      if (shape.type === 'text') {
+        const left = Math.min(shape.startX, shape.endX);
+        const right = Math.max(shape.startX, shape.endX);
+        const top = Math.min(shape.startY, shape.endY);
+        const bottom = Math.max(shape.startY, shape.endY);
+        hit =
+          x >= left - radius &&
+          x <= right + radius &&
+          y >= top - radius &&
+          y <= bottom + radius;
+      } else {
+        const path = this.getShapePath(shape);
+        this.ctx.save();
+        this.ctx.setLineDash([]);
+        this.ctx.lineWidth = shape.attributes.width + radius * 2;
+        hit = this.ctx.isPointInStroke(path, x, y);
+        this.ctx.restore();
+      }
       if (hit) removed.push(shape);
       return !hit;
     });
