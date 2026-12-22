@@ -40,6 +40,7 @@ export class LocalGame {
   private erasedThisGesture: Shapes[];
   private lastEraseX: number;
   private lastEraseY: number;
+  private pendingWrites: Promise<unknown>[];
   constructor(
     canvas: HTMLCanvasElement,
     strokeColor: { current: string },
@@ -76,6 +77,7 @@ export class LocalGame {
     this.erasedThisGesture = [];
     this.lastEraseX = 0;
     this.lastEraseY = 0;
+    this.pendingWrites = [];
     this.init();
     this.initMouseEvents();
     this.updateToolCursor();
@@ -376,19 +378,32 @@ export class LocalGame {
     this.ClearCanvas();
   }
 
+  private trackWrite(write: Promise<unknown>) {
+    this.pendingWrites.push(write);
+    void write.catch((error) => console.error('Could not persist drawing change', error));
+  }
+
+  async flushPendingWrites() {
+    while (this.pendingWrites.length) {
+      const writes = this.pendingWrites;
+      this.pendingWrites = [];
+      await Promise.all(writes);
+    }
+  }
+
   private persistCreate(shape: Shapes) {
     if (this.sync) this.sync.onCreate(shape);
-    else void createDrawing(shape, this.projectId);
+    else this.trackWrite(createDrawing(shape, this.projectId));
   }
 
   private persistUpdate(shape: Shapes) {
     if (this.sync) this.sync.onUpdate(shape);
-    else void updateShape(shape, this.projectId);
+    else this.trackWrite(updateShape(shape, this.projectId));
   }
 
   private persistDelete(shapeId: string) {
     if (this.sync) this.sync.onDelete(shapeId);
-    else void deleteShape(shapeId, this.projectId);
+    else this.trackWrite(deleteShape(shapeId, this.projectId));
   }
 
   applyRemoteCreate(shape: Shapes) {
