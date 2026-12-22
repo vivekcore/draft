@@ -2,6 +2,9 @@ import { createDrawing, deleteShape, getAllDrawings, updateShape } from '@/db/dr
 import { Shapes, TEdgeType, TStrokeStyle } from './types';
 import { Tshape } from './types';
 
+const ERASER_CURSOR_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24"><path d="m7 21-4.2-4.2a2.4 2.4 0 0 1 0-3.4l8.6-8.6a2.4 2.4 0 0 1 3.4 0l4.6 4.6a2.4 2.4 0 0 1 0 3.4L12 21Z" fill="#171613" stroke="#dfc76a" stroke-width="1.8" stroke-linejoin="round"/><path d="m5.5 11.5 7 7" fill="none" stroke="#dfc76a" stroke-width="1.8" stroke-linecap="round"/><path d="M7 21h14" fill="none" stroke="#dfc76a" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const ERASER_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(ERASER_CURSOR_SVG)}") 6 22, crosshair`;
+
 export class LocalGame {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -64,6 +67,34 @@ export class LocalGame {
     this.lastEraseY = 0;
     this.init();
     this.initMouseEvents();
+    this.updateToolCursor();
+  }
+
+  // Called by the React toolbar when the active tool changes.
+  updateToolCursor() {
+    if (this.shapeKind.current === 'eraser') {
+      this.canvas.style.cursor = ERASER_CURSOR;
+    } else if (this.shapeKind.current !== null) {
+      this.canvas.style.cursor = 'crosshair';
+    } else {
+      this.canvas.style.cursor = 'default';
+    }
+  }
+
+  private updateCursorAt(x: number, y: number) {
+    if (this.shapeKind.current === 'eraser') {
+      this.canvas.style.cursor = ERASER_CURSOR;
+      return;
+    }
+    if (this.shapeKind.current !== null) {
+      this.canvas.style.cursor = 'crosshair';
+      return;
+    }
+
+    const overHandle = !!this.selectedShape && this.getHandles(this.selectedShape).some(
+      (handle) => Math.abs(handle.x - x) <= 8 && Math.abs(handle.y - y) <= 8,
+    );
+    this.canvas.style.cursor = overHandle || !!this.pickShape(x, y) ? 'pointer' : 'default';
   }
 
   changeShape(){
@@ -264,6 +295,7 @@ export class LocalGame {
   private onMouseDown = (e: MouseEvent) => {
     const x = e.offsetX;
     const y = e.offsetY;
+    this.updateCursorAt(x, y);
     this.clicked = true;
     this.startX = x;
     this.startY = y;
@@ -275,6 +307,7 @@ export class LocalGame {
       this.lastEraseY = y;
       this.eraseAt(x, y);
       this.ClearCanvas();
+      this.updateCursorAt(x, y);
       return;
     }
 
@@ -291,6 +324,7 @@ export class LocalGame {
     } else {
       this.selectedShape = null;
     }
+    this.updateCursorAt(x, y);
     this.ClearCanvas();
   };
   private onMouseUp = (e: MouseEvent) => {
@@ -302,6 +336,7 @@ export class LocalGame {
         this.eraseRedoStack = [];
       }
       this.erasedThisGesture = [];
+      this.updateCursorAt(e.offsetX, e.offsetY);
       this.ClearCanvas();
       return;
     }
@@ -309,6 +344,7 @@ export class LocalGame {
       const moved = e.offsetX !== this.startX || e.offsetY !== this.startY;
       if (this.isDragging && this.selectedShape && moved) updateShape(this.selectedShape);
       this.isDragging = false;
+      this.updateCursorAt(e.offsetX, e.offsetY);
       return;
     }
 if (e.offsetX === this.startX && e.offsetY === this.startY) return;
@@ -343,12 +379,17 @@ const countBefore = this.existingShapes.length;
   this.shapeKind.current = null; // switch to select right away
   this.onShapeCreated(); // update the toolbar
 }
+this.updateCursorAt(e.offsetX, e.offsetY);
 this.ClearCanvas();
   };
   private onMouseMove = (e: MouseEvent) => {
-    if (this.clicked === false) return;
     const x = e.offsetX;
     const y = e.offsetY;
+    if (this.clicked === false) {
+      this.updateCursorAt(x, y);
+      return;
+    }
+    this.updateCursorAt(x, y);
 
     if (this.shapeKind.current === 'eraser') {
       const distance = Math.hypot(x - this.lastEraseX, y - this.lastEraseY);
