@@ -121,15 +121,17 @@ export default function DrawingControls({
               type="button"
               onClick={onCopyRoomId}
               className="inline-flex max-w-32 items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-medium text-neutral-300 transition-colors hover:bg-neutral-800 sm:max-w-44"
-              title="Copy room ID"
+              title="Copy collaboration invite link"
+              aria-label="Copy collaboration invite link"
             >
-              <span className="hidden sm:inline">Room</span>
+              <span className="hidden sm:inline">Invite</span>
               <span className="truncate font-mono">{roomId}</span>
               {copied ? (
                 <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
               ) : (
                 <Copy className="h-3.5 w-3.5 shrink-0" />
               )}
+              {copied && <span className="sr-only">Invite link copied</span>}
             </button>
           )}
           {mode === 'private' && onCollaborate && (
