@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Crown, Copy, DoorOpen, LogOut, Shield, UserRound, Users, X } from 'lucide-react';
+import { Crown, DoorOpen, Shield, UserRound, Users, X } from 'lucide-react';
 import { LocalGame, type LocalDrawSync } from '@/draw/local-draw';
 import type { Shapes, TEdgeType, TStrokeStyle, Tshape } from '@/draw/types';
-import { useWebSocket, type Listener } from '@/hooks/useWebSocket';
+import { useWebSocket } from '@/hooks/useWebSocket';
 import { api } from '@/lib/axios';
 import { getToken } from '@/utils/token';
 import { startGuestSession, type GuestSession } from '@/utils/guest-session';
@@ -61,7 +61,7 @@ export default function RoomCanvas({
   const joinedRef = useRef(false);
   const endProjectRef = useRef<string | null>(null);
 
-  const { socket, status, sendMessage, subscribe } = useWebSocket(Boolean(identity));
+  const { status, sendMessage, subscribe } = useWebSocket(Boolean(identity));
 
   useEffect(() => {
     colorRef.current = color;
