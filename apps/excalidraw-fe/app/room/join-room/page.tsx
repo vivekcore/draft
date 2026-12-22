@@ -22,8 +22,10 @@ const Page = () => {
 
     try {
       await startGuestSession(displayName);
-      const response = await api.get(`/room/find/${data.roomId}`);
-      if (response.data.data) router.push(`/canvas/${data.roomId}`);
+      const input = data.roomId.trim();
+      const resolvedRoomId = input.match(/(?:canvas\/)?(\d+)(?:\?.*)?$/)?.[1] || input;
+      const response = await api.get(`/room/find/${resolvedRoomId}`);
+      if (response.data.data) router.push(`/canvas/${resolvedRoomId}`);
       else setError('Room not found or collaboration has ended.');
     } catch (requestError) {
       console.error(requestError);
