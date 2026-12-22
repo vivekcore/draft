@@ -41,6 +41,7 @@ export default function LocalCanvas() {
   }, [edgeType]);
   useEffect(() => {
     shapeRef.current = shape;
+    gameRef.current?.updateToolCursor();
   }, [shape]);
 
 
