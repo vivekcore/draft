@@ -52,7 +52,8 @@ export default function LocalCanvas() {
       strokeWidthRef,
       strokeStyleRef,
       edgeTypeRef,
-      shapeRef
+      shapeRef,
+      () => setShape(null),
     );
     gameRef.current = game;
     return () => game.destroy();

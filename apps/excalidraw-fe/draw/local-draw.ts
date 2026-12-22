@@ -31,7 +31,7 @@ export class LocalGame {
     strokeStyle: { current: TStrokeStyle },
     edgeType: { current: TEdgeType },
     shapeKind: { current: Tshape },
-    selectedShape: Shapes | null = null,
+    private onShapeCreated: () => void = () => {},
   ) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d')!;
@@ -47,7 +47,7 @@ export class LocalGame {
     this.clicked = false;
     this.startX = 0;
     this.startY = 0;
-    this.selectedShape = selectedShape;
+    this.selectedShape = null;
     this.destroyed = false;
     this.isDragging = false;
     this.lastX = 0;
@@ -281,6 +281,8 @@ export class LocalGame {
       this.isDragging = false;
       return;
     }
+if (e.offsetX === this.startX && e.offsetY === this.startY) return;
+const countBefore = this.existingShapes.length;
     const width = e.offsetX - this.startX;
     const height = e.offsetY - this.startY;
 
@@ -306,7 +308,12 @@ export class LocalGame {
       default:
         break;
     }
-    this.ClearCanvas();
+    if (this.existingShapes.length > countBefore) {
+  this.selectedShape = this.existingShapes[this.existingShapes.length - 1];
+  this.shapeKind.current = null; // switch to select right away
+  this.onShapeCreated(); // update the toolbar
+}
+this.ClearCanvas();
   };
   private onMouseMove = (e: MouseEvent) => {
     if (this.clicked === false) return;

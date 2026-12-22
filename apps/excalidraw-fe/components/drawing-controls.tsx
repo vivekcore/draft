@@ -150,7 +150,8 @@ export default function DrawingControls({
               key={id ?? 'cursor'}
               type="button"
               onClick={() => onShapeChange(id)}
-              className={`group relative grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dfc76a] ${
+              className={`group z-10 cursor-pointer relative grid h-9 w-9 shrink-0 place-items-center rounded-lg transition-all duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#dfc76a] 
+                ${
                 isActive
                   ? 'bg-[#dfc76a] text-[#171613] '
                   : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'
