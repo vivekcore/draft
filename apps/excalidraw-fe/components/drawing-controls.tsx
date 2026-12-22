@@ -124,7 +124,7 @@ export default function DrawingControls({
               title="Copy collaboration invite link"
               aria-label="Copy collaboration invite link"
             >
-              <span className="hidden sm:inline">Invite</span>
+              <span className="hidden sm:inline">Copy link</span>
               <span className="truncate font-mono">{roomId}</span>
               {copied ? (
                 <Check className="h-3.5 w-3.5 shrink-0 text-emerald-300" />
