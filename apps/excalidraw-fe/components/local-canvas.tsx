@@ -97,6 +97,9 @@ export default function LocalCanvas() {
         case '7':
           setShape('arrow');
           break;
+        case 'x':
+          setShape('eraser');
+          break;
       }
     };
 
