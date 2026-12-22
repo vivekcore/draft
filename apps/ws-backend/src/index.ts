@@ -1,7 +1,7 @@
 import WebSocket, { WebSocketServer } from "ws";
 import { connectionStore } from "./store";
 import { HandleAuth } from "./handlers/auth";
-import { HandleJoinRoom, HandleLeaveRoom } from "./handlers/room";
+import { HandleJoinRoom, HandleLeaveRoom, HandleKickParticipant, HandleEndCollaboration } from "./handlers/room";
 import { HandleChat } from "./handlers/chat";
 import { ShapeHandler } from "./handlers/shape";
 import "./workers/main.worker"
@@ -11,6 +11,8 @@ const handlers: Record<string, (ws: WebSocket, msg: any) => Promise<void> | void
   auth: HandleAuth,
   join_room: HandleJoinRoom,
   leave_room: HandleLeaveRoom,
+  "participant:kick": HandleKickParticipant,
+  "collab:end": HandleEndCollaboration,
   chat: HandleChat,
   "shape:create": ShapeHandler.createShape,
   "shape:update": ShapeHandler.updateShape,
@@ -23,7 +25,13 @@ wss.on("connection", (ws) => {
   ws.on("error", console.error);
 
   ws.on("close", () => {
-    connectionStore.remove(ws)
+    const rooms = connectionStore.remove(ws);
+    for (const roomId of rooms) {
+      const participants = connectionStore.getParticipants(roomId);
+      for (const conn of connectionStore.getByRoom(roomId)) {
+        conn.ws.send(JSON.stringify({ type: "room:presence", participants }));
+      }
+    }
   });
 
   ws.on("message", async (data) => {
