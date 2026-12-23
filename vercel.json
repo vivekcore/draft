@@ -1,0 +1,39 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "draft-fe": {
+      "root": "apps/draft-fe",
+      "framework": "nextjs",
+      "bindings": [
+        {
+          "type": "service",
+          "service": "http-backend",
+          "format": "url",
+          "env": "HTTP_BACKEND_URL"
+        }
+      ]
+    },
+    "http-backend": {
+      "root": "apps/http-backend",
+      "framework": "express"
+    },
+    "ws-backend": {
+      "root": "apps/ws-backend",
+      "runtime": "container"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/ws",
+      "destination": { "service": "ws-backend" }
+    },
+    {
+      "source": "/ws/(.*)",
+      "destination": { "service": "ws-backend" }
+    },
+    {
+      "source": "/(.*)",
+      "destination": { "service": "draft-fe" }
+    }
+  ]
+}

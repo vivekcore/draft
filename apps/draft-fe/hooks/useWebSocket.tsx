@@ -1,5 +1,5 @@
 'use client';
-import { WS_URL } from '@/config';
+import { getWsUrl } from '@/config';
 import { getToken } from '@/utils/token';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -19,7 +19,7 @@ export const useWebSocket = (enabled = true) => {
 
   const connect = useCallback(() => {
     if (!enabled || !token) return null;
-    const ws = new WebSocket(WS_URL);
+    const ws = new WebSocket(getWsUrl());
     wsRef.current = ws;
 
     ws.onopen = () => {
