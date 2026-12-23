@@ -1,9 +1,14 @@
 {
-  "name": "excalidraw",
+  "name": "draft",
   "private": true,
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
+    "start:web": "pnpm --filter draft-fe start",
+    "start:http": "pnpm --filter http-backend start",
+    "start:ws": "pnpm --filter ws-backend start",
+    "db:generate": "pnpm --filter @repo/db generate",
+    "db:migrate": "pnpm --filter @repo/db migrate:deploy",
     "lint": "turbo run lint",
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "check-types": "turbo run check-types"
@@ -15,6 +20,6 @@
   },
   "packageManager": "pnpm@12.26.0",
   "engines": {
-    "node": ">=18"
+    "node": ">=20.9.0"
   }
 }

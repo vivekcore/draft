@@ -1,0 +1,14 @@
+.git
+.gitignore
+.opencode
+.vercel
+.turbo
+**/.next
+**/.turbo
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+!**/.env.example
+npm-debug.log*

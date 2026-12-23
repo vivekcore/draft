@@ -1,16 +1,13 @@
-<picture>
-  <img alt="Excalidraw" src="apps/excalidraw-fe/public/image.png">
-</picture>
-
 <div align="center">
-  <h1>Excalidraw Lite</h1>
-  <p><strong>Real-time collaborative whiteboard</strong></p>
+  <h1>Draft</h1>
+  <p><strong>A real-time collaborative canvas for sketching ideas together.</strong></p>
 
   <p>
+    <a href="#screenshots">Screenshots</a> •
     <a href="#features">Features</a> •
     <a href="#tech-stack">Tech Stack</a> •
-    <a href="#architecture">Architecture</a> •
-    <a href="#getting-started">Getting Started</a> •
+    <a href="#local-development">Local Development</a> •
+    <a href="#deployment">Deployment</a> •
     <a href="#project-structure">Project Structure</a>
   </p>
 
@@ -24,30 +21,50 @@
   </p>
 </div>
 
-A real-time collaborative drawing application that lets multiple users draw on a shared canvas simultaneously. Built with a modern monorepo architecture using Next.js, Express, WebSockets, and PostgreSQL.
+Draft is a real-time collaborative whiteboard built with a modern monorepo
+architecture. Sketch privately in the browser, share a room with a link, and
+draw on the same canvas with your team.
+
+## Screenshots
+
+### Landing page
+
+![Draft landing page](apps/draft-fe/public/home.png)
+
+### Collaborative canvas
+
+![Draft collaborative canvas with drawing tools, style panel, people panel, and live chat](apps/draft-fe/public/canvas.png)
 
 ## Features
 
-- **User Authentication** — Sign up and sign in with JWT-based authentication
-- **Drawing Rooms** — Create and join drawing rooms with unique shareable slugs
-- **Real-Time Collaboration** — WebSocket-powered live canvas synchronization
-- **Drawing Tools** — Rectangle, Circle, Ellipse, Triangle, Line, and Freehand Pencil
-- **Color Picker** — Configurable stroke color for shapes
-- **Data Persistence** — All shapes saved to PostgreSQL and restored on room join
-- **Keyboard Shortcuts** — Quick tool switching (V/R/C/E/T/L)
+- **Direct on-canvas text** — click with the text tool and type exactly where
+  you want. `Enter` commits, `Shift + Enter` adds a line, and `Escape` cancels.
+- **Font selection** — choose Sans, Serif, Mono, or Handwritten per text shape.
+- **Local workspace** — projects are saved privately in the browser with
+  IndexedDB (Dexie).
+- **Collaborative rooms** — shareable room links, live presence, chat, and
+  real-time canvas sync over WebSockets.
+- **People panel** — collapsible participant list with owner controls and a
+  badge for new joins.
+- **Shape ownership labels** — every shape is attributed to its creator.
+- **Color-blind-friendly palette** — accessible drawing colors and stroke styles.
+- **Drawing tools** — rectangle, ellipse, triangle, diamond, line, arrow,
+  freehand pencil, eraser, text, undo/redo, and keyboard shortcuts.
+- **Persistence** — local projects stay in the browser; room shapes and chat
+  are stored in PostgreSQL.
 
 ## Tech Stack
 
-| Layer          | Technology                            |
-| -------------- | ------------------------------------- |
-| **Frontend**   | Next.js 16, React 19, Tailwind CSS v4 |
-| **REST API**   | Express 5                             |
-| **WebSockets** | ws (Node.js)                          |
-| **Auth**       | JSON Web Tokens (JWT)                 |
-| **Validation** | Zod v4                                |
-| **Database**   | PostgreSQL (Neon + Prisma ORM v7)     |
-| **Language**   | TypeScript (100%)                     |
-| **Monorepo**   | Turborepo v2 + pnpm v9                |
+| Layer          | Technology                                |
+| -------------- | ----------------------------------------- |
+| **Frontend**   | Next.js 16, React 19, Tailwind CSS v4     |
+| **REST API**   | Express 5                                 |
+| **WebSockets** | ws (Node.js)                              |
+| **Auth**       | JSON Web Tokens (JWT)                     |
+| **Validation** | Zod v4                                    |
+| **Database**   | PostgreSQL (Neon + Prisma ORM v7)         |
+| **Language**   | TypeScript                              |
+| **Monorepo**   | Turborepo v2 + pnpm 12                    |
 
 ## Architecture
 
@@ -57,62 +74,99 @@ Client (Next.js)  ──HTTP──▶  http-backend (Express :8000)
       └────────────WS──────▶  ws-backend (WebSocket :8080)
                                     │
                                     ▼
-                              PostgreSQL (Neon)
+                              PostgreSQL
 ```
 
-- The **Next.js frontend** communicates with the Express REST API for authentication and room management over HTTP.
-- The **WebSocket server** handles real-time shape broadcasting — when a user draws, the shape is serialized to JSON, sent via WebSocket, persisted to the database, and broadcast to all other users in the same room.
-- On joining a room, the last 50 shapes are fetched and rendered on the canvas.
+- The Next.js frontend talks to the Express API for guest sessions, rooms,
+  shapes, and chat history.
+- The WebSocket server authenticates sockets with the same JWT secret as the
+  HTTP backend, broadcasts room events, and persists room data.
+- Both backends expose a `GET /health` endpoint for platform health checks.
+- When `REDIS_URL` is configured, WebSocket servers fan out room events,
+  presence, kicks, and room-end notices through Redis pub/sub so multiple
+  instances stay in sync. Without Redis, the WebSocket server falls back to
+  single-instance in-memory delivery.
+- Local projects are stored only in the user's browser. Collaborative rooms
+  require PostgreSQL.
 
-## Getting Started
+## Local Development
 
 ### Prerequisites
 
-- Node.js >= 18
-- pnpm 9
-- PostgreSQL (or a Neon serverless connection string)
+- Node.js >= 20.9.0
+- pnpm 12 (`npm install -g pnpm@12.26.0`)
+- PostgreSQL (local or a Neon serverless connection string)
+- Redis (optional for local single-instance development; required when running
+  multiple WebSocket instances)
 
 ### Installation
 
 ```sh
 git clone <repo-url>
-cd excalidraw
+cd draft
 pnpm install
 ```
 
 ### Environment Variables
 
-Create `.env` files for each app and package that requires them:
+Copy each example file and fill in the values:
 
-**`apps/http-backend/.env`**
-
+```sh
+cp apps/draft-fe/.env.example apps/draft-fe/.env.local
+cp apps/http-backend/.env.example apps/http-backend/.env
+cp apps/ws-backend/.env.example apps/ws-backend/.env
+cp packages/db/.env.example packages/db/.env
 ```
-DATABASE_URL=postgresql://...
-JWT_SECRET=your-secret-key
+
+`apps/draft-fe/.env.local`:
+
+```env
+NEXT_PUBLIC_BACKEND_URL=http://localhost:8000/api/v1
+NEXT_PUBLIC_WS_URL=ws://localhost:8080
+NEXT_PUBLIC_SITE_URL=http://localhost:4000
+```
+
+`apps/http-backend/.env`:
+
+```env
+NODE_ENV=development
 PORT=8000
-```
-
-**`apps/ws-backend/.env`**
-
-```
-DATABASE_URL=postgresql://...
+FRONTEND_URL=http://localhost:4000
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=100
 JWT_SECRET=your-secret-key
-PORT=8080
+SALT_ROUNDS=10
+DATABASE_URL=postgresql://...
 ```
+
+`apps/ws-backend/.env`:
+
+```env
+NODE_ENV=development
+PORT=8080
+JWT_SECRET=your-secret-key
+DATABASE_URL=postgresql://...
+# Optional locally; required when running multiple WebSocket instances.
+REDIS_URL=redis://localhost:6379
+```
+
+> The HTTP and WebSocket backends must use the same `JWT_SECRET`.
 
 ### Database
 
-Run Prisma migrations to set up the database schema:
+Run Prisma migrations to create the schema:
 
 ```sh
-cd packages/db
-pnpm prisma migrate dev
-cd ../..
+pnpm --filter @repo/db migrate:dev
+```
+
+For production, apply committed migrations without prompts:
+
+```sh
+pnpm db:migrate
 ```
 
 ### Development
-
-Run all apps in development mode:
 
 ```sh
 pnpm dev
@@ -121,27 +175,139 @@ pnpm dev
 This starts:
 
 - **Frontend** → [http://localhost:4000](http://localhost:4000)
-- **HTTP Backend** → [http://localhost:8000](http://localhost:8000)
-- **WebSocket Backend** → ws://localhost:8080
+- **HTTP Backend** → [http://localhost:8000](http://localhost:8000) (`/health`)
+- **WebSocket Backend** → [ws://localhost:8080](ws://localhost:8080) (`/health`)
 
-### Build
+### Production Build
 
 ```sh
 pnpm build
 ```
 
+This compiles the shared packages, the Next.js frontend, and both Node
+backends. Start each service with:
+
+```sh
+pnpm start:web
+pnpm start:http
+pnpm start:ws
+```
+
+## Deployment
+
+Draft is three deployable services plus PostgreSQL and (for multiple
+WebSocket instances) Redis:
+
+Commands below run from the repository root:
+
+| Service      | Build command                                    | Start command                       | Health check |
+| ------------ | ------------------------------------------------ | ----------------------------------- | ------------ |
+| Frontend     | `pnpm install --frozen-lockfile && pnpm --filter draft-fe build` | `pnpm --filter draft-fe start` | `/` |
+| HTTP API     | `pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=http-backend` | `pnpm --filter http-backend start` | `/health` |
+| WebSocket    | `pnpm install --frozen-lockfile && pnpm exec turbo run build --filter=ws-backend` | `pnpm --filter ws-backend start` | `/health` |
+
+> Monorepo workspace packages are resolved through the repository root. On
+> Vercel you can set the project Root Directory to `apps/draft-fe` (Vercel
+> detects the pnpm workspace and installs from the root), or run the commands
+> above from the repository root. On Render/Railway, use the repository root for
+> all three services.
+
+### 1. Database
+
+Provision PostgreSQL (Neon, Supabase, Render PostgreSQL, RDS, etc.) and add
+`DATABASE_URL` to both backend services. Run migrations as a release/pre-deploy
+step:
+
+```sh
+DATABASE_URL=postgresql://... pnpm db:migrate
+```
+
+### 2. HTTP backend
+
+Deploy the Express API as a web service. Required environment variables:
+
+| Variable       | Example                                      |
+| -------------- | -------------------------------------------- |
+| `NODE_ENV`     | `production`                                 |
+| `PORT`         | `8000` (most platforms inject `PORT`)        |
+| `FRONTEND_URL` | `https://draft.example.com` (comma-separated allowed origins) |
+| `JWT_SECRET`   | long random secret                           |
+| `SALT_ROUNDS`  | `10`                                         |
+| `DATABASE_URL` | `postgresql://...`                           |
+
+The service listens on `0.0.0.0` and supports `SIGTERM` for graceful shutdown.
+Set `FRONTEND_URL` to every origin that will call the API.
+
+### 3. WebSocket backend
+
+Deploy the WebSocket server as a separate service with the same `JWT_SECRET`
+and `DATABASE_URL`. Required variables:
+
+| Variable       | Example                                      |
+| -------------- | -------------------------------------------- |
+| `NODE_ENV`     | `production`                                 |
+| `PORT`         | `8080` (most platforms inject `PORT`)        |
+| `JWT_SECRET`   | same secret as the HTTP backend              |
+| `DATABASE_URL` | `postgresql://...`                           |
+| `REDIS_URL`    | `redis://user:password@host:6379/0` (recommended; enables pub/sub fan-out across instances) |
+
+Alternatively set `REDIS_HOST`, `REDIS_PORT`, `REDIS_USERNAME`,
+`REDIS_PASSWORD`, and `REDIS_DB`. When no Redis config is provided, the server
+runs in single-instance in-memory mode.
+
+It exposes `GET /health` over HTTP and upgrades WebSocket connections on the
+same port. Use a platform that supports WebSockets (Render Web Service,
+Railway, Fly.io, etc.). With Redis configured, scale horizontally or attach
+multiple instances to the same Redis and all room events, presence, kicks, and
+room-end notices propagate across them.
+
+### 4. Frontend
+
+Deploy the Next.js app (Vercel or any Node host). `NEXT_PUBLIC_*` variables are
+inlined at build time, so set them **before** building. If your host runs the
+build from inside `apps/draft-fe`, install from the repository root first
+(`cd ../.. && pnpm install --frozen-lockfile`):
+
+| Variable                 | Production example                          |
+| ------------------------ | ------------------------------------------- |
+| `NEXT_PUBLIC_BACKEND_URL` | `https://draft-api.example.com/api/v1`      |
+| `NEXT_PUBLIC_WS_URL`      | `wss://draft-ws.example.com`                |
+| `NEXT_PUBLIC_SITE_URL`    | `https://draft.example.com`                 |
+
+### Docker
+
+Each service has a `Dockerfile` that uses the repository root as the build
+context (required for pnpm workspaces).
+
+```sh
+# Frontend (public env vars are baked in at build time)
+docker build -f apps/draft-fe/Dockerfile \
+  --build-arg NEXT_PUBLIC_BACKEND_URL=https://draft-api.example.com/api/v1 \
+  --build-arg NEXT_PUBLIC_WS_URL=wss://draft-ws.example.com \
+  --build-arg NEXT_PUBLIC_SITE_URL=https://draft.example.com \
+  -t draft-web .
+
+# HTTP API
+docker build -f apps/http-backend/Dockerfile -t draft-http .
+
+# WebSocket server
+docker build -f apps/ws-backend/Dockerfile -t draft-ws .
+```
+
+Run the containers with the same environment variables listed above. Run
+`pnpm db:migrate` (or the migration command in a one-off container) before
+starting a new release.
+
 ## Project Structure
 
 ```
-excalidraw/
+draft/
 ├── apps/
-│   ├── excalidraw-fe/       # Next.js 16 frontend
-│   ├── http-backend/        # Express REST API (auth, rooms)
-│   ├── ws-backend/          # WebSocket server (real-time sync)
-│   └── docs/                # (unused stub)
+│   ├── draft-fe/            # Next.js 16 frontend
+│   ├── http-backend/        # Express REST API (auth, rooms, shapes, chat)
+│   └── ws-backend/          # WebSocket server (real-time sync + chat)
 ├── packages/
-│   ├── common/              # Shared Zod schemas & types
-│   ├── backend-common/      # Shared backend config (JWT secret)
+│   ├── common/              # Shared Zod schemas & types (compiled to dist/)
 │   ├── db/                  # Prisma schema, migrations & client
 │   ├── ui/                  # Shared UI components
 │   ├── eslint-config/       # Shared ESLint configs
@@ -153,4 +319,4 @@ excalidraw/
 
 ## License
 
-[MIT](LICENSE)
+MIT

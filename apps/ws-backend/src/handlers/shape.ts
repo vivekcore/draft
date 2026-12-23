@@ -11,6 +11,10 @@ export const ShapeHandler = {
       if (!conn || !roomId || !conn.rooms.has(String(roomId)) || !msg.shape) return;
       const shape = typeof msg.shape === "string" ? JSON.parse(msg.shape) : msg.shape;
       if (!shape?.id || !shape?.type) return;
+      if (!shape.createdBy) {
+        shape.createdBy = conn.userId;
+        shape.createdByName = conn.displayName;
+      }
 
       await prisma.shape.upsert({
         where: { shapeId: shape.id },

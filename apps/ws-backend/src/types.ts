@@ -15,6 +15,7 @@ export interface IncomingMessage {
 }
 
 export interface Connection {
+  id: string;
   ws: WebSocket;
   userId: string;
   displayName: string;

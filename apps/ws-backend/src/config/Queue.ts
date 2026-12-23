@@ -1,12 +1,12 @@
+import "dotenv/config";
+import { Queue, type ConnectionOptions } from "bullmq";
+import { getRedisConfig } from "./Redis";
 
-import { Queue } from "bullmq";
+export const BullMQConnection: ConnectionOptions = getRedisConfig() ?? {
+  host: "localhost",
+  port: 6379,
+};
 
-
-export const BullMQConnection = {
-  host: process.env.REDIS_HOST || 'localhost',
-  port: Number(process.env.REDIS_PORT) || 6379,
-  maxRetriesPerRequest: null,
-} as const;
-
-
-export const mainQueue = new Queue('main-queue', {connection:BullMQConnection})
+export const mainQueue = new Queue("main-queue", {
+  connection: BullMQConnection,
+});

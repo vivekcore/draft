@@ -18,7 +18,7 @@ class UserServices {
     const guest = await prisma.user.create({
       data: {
         name: parsed.data.name,
-        email: `guest-${randomUUID()}@guest.excalidraw.local`,
+        email: `guest-${randomUUID()}@guest.draft.local`,
         // Guest identities are server-issued and cannot be used as password accounts.
         password: randomUUID(),
       },

@@ -1,5 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { Connection } from "./types";
 import { WebSocket } from "ws";
+
+export interface Participant {
+  userId: string;
+  displayName: string;
+  isAdmin: boolean;
+}
 
 class ConnectionStore {
   private byWs = new Map<WebSocket, Connection>();
@@ -8,6 +15,7 @@ class ConnectionStore {
 
   add(ws: WebSocket, userId: string) {
     this.byWs.set(ws, {
+      id: randomUUID(),
       ws,
       userId,
       displayName: "Guest",
@@ -59,6 +67,10 @@ class ConnectionStore {
   }
 
   getParticipants(roomId: string) {
+    return this.getLocalParticipants(roomId);
+  }
+
+  getLocalParticipants(roomId: string): Participant[] {
     return this.getByRoom(roomId).map(({ userId, displayName, isAdmin }) => ({
       userId,
       displayName,
@@ -66,10 +78,18 @@ class ConnectionStore {
     }));
   }
 
-  kickUser(roomId: string, userId: string) {
+  getRoomIds() {
+    return [...this.byRoom.keys()];
+  }
+
+  blockUser(roomId: string, userId: string) {
     const blocked = this.kickedUsers.get(roomId) ?? new Set<string>();
     blocked.add(userId);
     this.kickedUsers.set(roomId, blocked);
+  }
+
+  kickUser(roomId: string, userId: string) {
+    this.blockUser(roomId, userId);
 
     const kicked = this.getByRoom(roomId).filter((conn) => conn.userId === userId);
     for (const conn of kicked) {
@@ -77,6 +97,10 @@ class ConnectionStore {
       this.leaveRoom(conn.ws, roomId);
     }
     return kicked.length;
+  }
+
+  getSocketId(ws: WebSocket) {
+    return this.byWs.get(ws)?.id;
   }
 
   remove(ws: WebSocket) {

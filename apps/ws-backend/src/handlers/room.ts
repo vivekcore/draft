@@ -1,6 +1,10 @@
 import { prisma } from "@repo/db";
 import { connectionStore } from "../store";
-import { broadcastToAll } from "../utils/broadcast";
+import {
+  announcePresence,
+  endRoomForAll,
+  kickParticipant,
+} from "../utils/broadcast";
 import { WebSocket } from "ws";
 
 export async function HandleJoinRoom(ws: WebSocket, msg: any) {
@@ -29,10 +33,7 @@ export async function HandleJoinRoom(ws: WebSocket, msg: any) {
       return;
     }
 
-    broadcastToAll(roomId, {
-      type: "room:presence",
-      participants: connectionStore.getParticipants(roomId),
-    });
+    announcePresence(roomId, true);
   } catch (error) {
     console.error("join_room error:", error);
   }
@@ -42,10 +43,7 @@ export function HandleLeaveRoom(ws: WebSocket, msg: any) {
   const roomId = String(msg.roomId ?? "");
   if (!roomId) return;
   connectionStore.leaveRoom(ws, roomId);
-  broadcastToAll(roomId, {
-    type: "room:presence",
-    participants: connectionStore.getParticipants(roomId),
-  });
+  announcePresence(roomId);
 }
 
 export async function HandleKickParticipant(ws: WebSocket, msg: any) {
@@ -64,11 +62,7 @@ export async function HandleKickParticipant(ws: WebSocket, msg: any) {
   }
   if (targetUserId === conn.userId) return;
 
-  connectionStore.kickUser(roomId, targetUserId);
-  broadcastToAll(roomId, {
-    type: "room:presence",
-    participants: connectionStore.getParticipants(roomId),
-  });
+  kickParticipant(roomId, targetUserId);
 }
 
 export async function HandleEndCollaboration(ws: WebSocket, msg: any) {
@@ -91,8 +85,5 @@ export async function HandleEndCollaboration(ws: WebSocket, msg: any) {
     await transaction.room.delete({ where: { id: Number(roomId) } });
   });
 
-  broadcastToAll(roomId, { type: "collab:ended" });
-  for (const member of connectionStore.getByRoom(roomId)) {
-    connectionStore.leaveRoom(member.ws, roomId);
-  }
+  endRoomForAll(roomId);
 }

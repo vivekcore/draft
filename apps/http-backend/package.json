@@ -2,7 +2,7 @@
   "name": "http-backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "dist/index.js",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc -b",
@@ -27,6 +27,9 @@
     "jsonwebtoken": "^9.0.3",
     "typescript": "^7.0.2",
     "zod": "^4.4.3"
+  },
+  "engines": {
+    "node": ">=20.9.0"
   },
   "keywords": [],
   "author": "",
