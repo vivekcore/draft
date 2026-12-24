@@ -9,7 +9,13 @@ const CanvasServer = async ({
 }) => {
   const { roomId } = await params;
   const { projectId } = await searchParams;
-  return <RoomCanvas key={roomId} roomId={roomId} projectId={projectId} />;
+  const wsUrl =
+    process.env.WS_BACKEND_URL?.trim() ||
+    process.env.NEXT_PUBLIC_WS_URL?.trim() ||
+    undefined;
+  return (
+    <RoomCanvas key={roomId} roomId={roomId} projectId={projectId} wsUrl={wsUrl} />
+  );
 };
 
 export default CanvasServer;

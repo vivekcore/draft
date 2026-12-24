@@ -272,7 +272,13 @@ build from inside `apps/draft-fe`, install from the repository root first
 | ------------------------ | ------------------------------------------- |
 | `NEXT_PUBLIC_BACKEND_URL` | `https://draft-api.example.com/api/v1`      |
 | `NEXT_PUBLIC_WS_URL`      | `wss://draft-ws.example.com`                |
+| `WS_BACKEND_URL`          | `wss://draft-ws.example.com` (optional runtime override; avoids rebuild) |
 | `NEXT_PUBLIC_SITE_URL`    | `https://draft.example.com`                 |
+
+> If the frontend and WebSocket backend are deployed separately (for example
+> Vercel + Render), `NEXT_PUBLIC_WS_URL` / `WS_BACKEND_URL` must point to the
+> public WebSocket service URL (`wss://<ws-service>.onrender.com`), not the
+> Vercel domain. `https://` values are normalized to `wss://` automatically.
 
 ### Docker
 

@@ -31,9 +31,11 @@ interface Participant {
 export default function RoomCanvas({
   roomId,
   projectId,
+  wsUrl,
 }: {
   roomId: string;
   projectId?: string;
+  wsUrl?: string;
 }) {
   const router = useRouter();
   const [displayNameInput, setDisplayNameInput] = useState('');
@@ -53,6 +55,7 @@ export default function RoomCanvas({
   const [strokeStyle, setStrokeStyle] = useState<TStrokeStyle>('Solid');
   const [edgeType, setEdgeType] = useState<TEdgeType>('round');
   const [shape, setShape] = useState<Tshape>(null);
+  const [slowConnect, setSlowConnect] = useState(false);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const gameRef = useRef<LocalGame>(null);
@@ -68,7 +71,26 @@ export default function RoomCanvas({
   const currentUserIdRef = useRef('');
   const seenParticipantsRef = useRef<Set<string> | null>(null);
 
-  const { status, sendMessage, subscribe } = useWebSocket(Boolean(identity));
+  const {
+    status,
+    error: socketError,
+    reconnect,
+    sendMessage,
+    subscribe,
+  } = useWebSocket(Boolean(identity), wsUrl);
+
+  useEffect(() => {
+    if (joined) return;
+    const timer = window.setTimeout(() => setSlowConnect(true), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [joined]);
+
+  useEffect(() => {
+    if (status === 'open') return;
+    joinedRef.current = false;
+    const timer = window.setTimeout(() => setJoined(false), 0);
+    return () => window.clearTimeout(timer);
+  }, [status]);
 
   useEffect(() => {
     currentUserIdRef.current = identity?.userId || '';
@@ -275,6 +297,11 @@ export default function RoomCanvas({
 
   const isOwner = Boolean(identity && room && identity.userId === room.adminId);
 
+  const handleRetryConnection = () => {
+    setSlowConnect(false);
+    reconnect();
+  };
+
   const handleCopyRoom = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(window.location.origin + `/canvas/${roomId}`);
@@ -369,10 +396,42 @@ export default function RoomCanvas({
     );
   }
 
-  if (!room || !initialShapes || status === 'connecting' || !joined) {
+  if (!room || !initialShapes) {
     return (
-      <main className="grid min-h-screen place-items-center bg-[#171613] text-sm text-[#c4c0b7]">
-        Connecting to collaboration…
+      <main className="grid min-h-screen place-items-center bg-[#171613] px-5 text-sm text-[#c4c0b7]">
+        Loading collaboration…
+      </main>
+    );
+  }
+
+  if (status !== 'open' || !joined) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-[#171613] px-5 text-center text-[#f4f0e8]">
+        <div className="w-full max-w-md rounded-2xl border border-[#454238] bg-[#201f1b] p-6 shadow-2xl shadow-black/30">
+          <span className="mx-auto block h-8 w-8 animate-spin rounded-full border-2 border-[#454238] border-t-[#dfc76a]" />
+          <h1 className="mt-4 text-lg font-semibold">
+            Connecting to collaboration…
+          </h1>
+          <p
+            className={`mt-2 text-sm leading-6 ${
+              socketError ? 'text-rose-300' : 'text-[#aaa497]'
+            }`}
+          >
+            {socketError ||
+              (slowConnect
+                ? 'Still waiting for the live server. It may be waking up.'
+                : 'Setting up the live session.')}
+          </p>
+          {(socketError || slowConnect) && (
+            <button
+              type="button"
+              onClick={handleRetryConnection}
+              className="mt-5 rounded-xl bg-[#dfc76a] px-4 py-2.5 text-sm font-semibold text-[#171613] transition-colors hover:bg-[#ecd981]"
+            >
+              Try again
+            </button>
+          )}
+        </div>
       </main>
     );
   }
