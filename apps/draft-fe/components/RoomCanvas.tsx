@@ -7,6 +7,7 @@ import { Crown, DoorOpen, Shield, UserRound, Users, X } from 'lucide-react';
 import { LocalGame, type LocalDrawSync } from '@/draw/local-draw';
 import type { Shapes, TEdgeType, TStrokeStyle, Tshape } from '@/draw/types';
 import { useWebSocket } from '@/hooks/useWebSocket';
+import { useCanvasShortcuts } from '@/hooks/useCanvasShortcuts';
 import { api } from '@/lib/axios';
 import { getToken } from '@/utils/token';
 import { startGuestSession, type GuestSession } from '@/utils/guest-session';
@@ -78,6 +79,13 @@ export default function RoomCanvas({
     sendMessage,
     subscribe,
   } = useWebSocket(Boolean(identity), wsUrl);
+
+  useCanvasShortcuts({
+    disabled: !joined || !room || !initialShapes,
+    onToolChange: setShape,
+    onUndo: () => gameRef.current?.undo(),
+    onRedo: () => gameRef.current?.redo(),
+  });
 
   useEffect(() => {
     if (joined) return;

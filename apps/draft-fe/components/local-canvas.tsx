@@ -15,6 +15,7 @@ import { api } from '@/lib/axios';
 import { startGuestSession } from '@/utils/guest-session';
 import { DEFAULT_DRAWING_COLOR } from '@/utils/colors';
 import { DEFAULT_FONT_FAMILY } from '@/utils/fonts';
+import { useCanvasShortcuts } from '@/hooks/useCanvasShortcuts';
 
 export default function LocalCanvas({ projectId }: { projectId: string }) {
   const [color, setColor] = useState(DEFAULT_DRAWING_COLOR);
@@ -85,56 +86,12 @@ export default function LocalCanvas({ projectId }: { projectId: string }) {
     return () => game.destroy();
   }, [projectId, showConfirm]);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        document.activeElement?.tagName === 'INPUT' ||
-        document.activeElement?.tagName === 'TEXTAREA'
-      ) {
-        return;
-      }
-
-      switch (event.key.toLowerCase()) {
-        case 'v':
-        case '1':
-          setShape(null);
-          break;
-        case 'r':
-        case '2':
-          setShape('rectangle');
-          break;
-        case 'd':
-        case '3':
-          setShape('diamond');
-          break;
-        case 'e':
-        case '4':
-          setShape('ellipse');
-          break;
-        case 't':
-        case '5':
-          setShape('triangle');
-          break;
-        case 'l':
-        case '6':
-          setShape('line');
-          break;
-        case 'a':
-        case '7':
-          setShape('arrow');
-          break;
-        case 'x':
-          setShape('eraser');
-          break;
-        case 'n':
-          setShape('text');
-          break;
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  useCanvasShortcuts({
+    disabled: showConfirm,
+    onToolChange: setShape,
+    onUndo: () => gameRef.current?.undo(),
+    onRedo: () => gameRef.current?.redo(),
+  });
 
   const handleCollaborate = async () => {
     const defaultName = localStorage.getItem('displayName') || 'Guest';
