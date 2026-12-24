@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, FolderPlus, Pencil, Plus, Share2, Trash2 } from 'lucide-react';
+import JoinRoomDialog from '@/components/join-room-dialog';
 import {
   createProject,
   deleteProject,
@@ -18,6 +19,8 @@ export default function WorkspacePage() {
   const [newName, setNewName] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [joinOpen, setJoinOpen] = useState(false);
+  const closeJoin = useCallback(() => setJoinOpen(false), []);
 
   const refreshProjects = async () => {
     setProjects(await getAllProjects());
@@ -75,7 +78,7 @@ export default function WorkspacePage() {
           </button>
           <button
             type="button"
-            onClick={() => router.push('/room')}
+            onClick={() => setJoinOpen(true)}
             className="inline-flex items-center gap-2 rounded-xl border border-[#454238] px-3 py-2 text-sm font-medium text-[#dfc76a] hover:bg-[#292721]"
           >
             <Share2 className="h-4 w-4" /> Collaboration
@@ -160,6 +163,7 @@ export default function WorkspacePage() {
           </div>
         )}
       </div>
+      {joinOpen && <JoinRoomDialog onClose={closeJoin} />}
     </main>
   );
 }

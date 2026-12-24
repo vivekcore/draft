@@ -1,3 +1,6 @@
+'use client';
+
+import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -8,6 +11,7 @@ import {
   LockKeyhole,
   UsersRound,
 } from 'lucide-react';
+import JoinRoomDialog from '@/components/join-room-dialog';
 
 const features = [
   {
@@ -34,6 +38,9 @@ const features = [
 ];
 
 export default function Home() {
+  const [joinOpen, setJoinOpen] = useState(false);
+  const closeJoin = useCallback(() => setJoinOpen(false), []);
+
   return (
     <main className="min-h-screen overflow-hidden bg-[#171613] text-[#f4f0e8]">
       <header className="mx-auto flex h-[76px] max-w-7xl items-center justify-between border-b border-[#37352e] px-5 sm:px-8">
@@ -59,12 +66,13 @@ export default function Home() {
           >
             My workspace
           </Link>
-          <Link
-            href="/room"
+          <button
+            type="button"
+            onClick={() => setJoinOpen(true)}
             className="rounded-xl border border-[#454238] bg-[#292721] px-3.5 py-2.5 text-sm font-semibold text-[#f4f0e8] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5a5649] hover:bg-[#343229] sm:px-4"
           >
             Collaborate
-          </Link>
+          </button>
         </nav>
       </header>
 
@@ -91,13 +99,14 @@ export default function Home() {
               Open a canvas
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
-            <Link
-              href="/room"
+            <button
+              type="button"
+              onClick={() => setJoinOpen(true)}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#454238] bg-[#201f1b] px-5 py-3.5 text-sm font-semibold text-[#e2ded5] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#5a5649] hover:bg-[#292721]"
             >
               Draw together
               <UsersRound className="h-4 w-4" />
-            </Link>
+            </button>
           </div>
           <div className="mt-7 flex items-center gap-2 text-xs font-medium text-[#827d72]">
             <LockKeyhole className="h-3.5 w-3.5" />
@@ -245,6 +254,8 @@ export default function Home() {
           </div>
         </div>
       </section>
+
+      {joinOpen && <JoinRoomDialog onClose={closeJoin} />}
     </main>
   );
 }
